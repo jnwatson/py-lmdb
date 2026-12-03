@@ -216,6 +216,12 @@ depend on the CPython development headers. On Debian/Ubuntu:
 
         apt-get install libffi-dev python3-dev build-essential
 
+On openSUSE:
+
+    ::
+
+        zypper install libffi-devel python3-devel gcc gcc-c++ make
+
 To build the C extension from source, ensure a C compiler and ``pip`` are
 available and type:
 
