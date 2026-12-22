@@ -63,14 +63,10 @@ else:
 
 extra_compile_args = []
 
-# Absolute, so the paths recorded in lmdb/_config.py stay valid regardless of
-# the working directory.  cffi's verify() builds from its own temporary
-# directory on some implementations (notably PyPy), where relative source
-# paths would not resolve.
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-extra_include_dirs += [os.path.join(HERE, 'lib', 'py-lmdb'),
-                       os.path.join(HERE, 'lmdb')]
+# Keep paths relative to HERE so lmdb/_config.py omits the build directory.
+extra_include_dirs += [os.path.join('lib', 'py-lmdb'), 'lmdb']
 
 #
 # py-lmdb bundles two binary-incompatible LMDB versions (0.9.x, data format
@@ -91,7 +87,7 @@ ENGINES = [
     dict(
         name='v09',
         tree='lib',
-        dest=os.path.join(HERE, 'build', 'lib09'),
+        dest=os.path.join('build', 'lib09'),
         define='LMDB_ENGINE_V09',
         patch_names=[
             'env-copy-txn',
@@ -128,7 +124,7 @@ ENGINES = [
     dict(
         name='v10',
         tree='lib1',
-        dest=os.path.join(HERE, 'build', 'lib10'),
+        dest=os.path.join('build', 'lib10'),
         define='LMDB_ENGINE_V10',
         # The 1.0 series omits two patches carried for 0.9:
         # fix-large-write's remaining hunk landed upstream as ITS#9223, and
@@ -182,7 +178,7 @@ def prepare_engine_tree(engine, apply_patches):
     links both engines' <dest> trees into one module.
     """
     tree = os.path.join(HERE, engine['tree'])
-    dest = engine['dest']
+    dest = os.path.join(HERE, engine['dest'])
     plain = dest + '-plain'
 
     try:
@@ -243,7 +239,7 @@ if not use_bundled_lmdb:
     print('py-lmdb: Using system version of liblmdb (single engine).')
     # engine.c provides the lmdb_api_sys vtable for the CPython extension;
     # the cffi implementation talks to the system library directly.
-    extra_sources = [os.path.join(HERE, 'lmdb', 'engine.c')]
+    extra_sources = [os.path.join('lmdb', 'engine.c')]
     libraries = ['lmdb']
     extra_compile_args += ['-DLMDB_ENGINE_SYS=1']
     engine_specs.append(dict(
@@ -325,8 +321,8 @@ if sys.platform.startswith('win'):
     # If running on Visual Studio<=2010 we must provide <stdint.h>. Newer
     # versions provide it out of the box.
     if msvc_ver and not msvc_ver >= 1600:
-        extra_include_dirs += [os.path.join(HERE, 'lib', 'win32-stdint')]
-    extra_include_dirs += [os.path.join(HERE, 'lib', 'win32')]
+        extra_include_dirs += [os.path.join('lib', 'win32-stdint')]
+    extra_include_dirs += [os.path.join('lib', 'win32')]
     extra_compile_args += [r'/FIPython.h']
     libraries += ['Advapi32']
 
@@ -376,6 +372,18 @@ else:
         import lmdb.cffi
         # One compiled verifier module per LMDB engine.
         ext_modules = list(lmdb.cffi._verifier_extensions)
+        _here_prefix = os.path.normcase(os.path.join(HERE, ''))
+        for _ext in ext_modules:
+            _ext.sources = [
+                os.path.relpath(_p, HERE)
+                if os.path.normcase(_p).startswith(_here_prefix) else _p
+                for _p in _ext.sources
+            ]
+            _ext.include_dirs = [
+                os.path.relpath(_p, HERE)
+                if os.path.normcase(_p).startswith(_here_prefix) else _p
+                for _p in _ext.include_dirs
+            ]
     except ImportError:
         sys.stderr.write('Could not import lmdb; ensure cffi is installed!\n')
         ext_modules = []
