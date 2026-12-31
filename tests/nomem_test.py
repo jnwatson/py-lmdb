@@ -24,14 +24,18 @@
 # Fail one allocation at a time inside a call and check that the C extension
 # either succeeds or raises MemoryError, never crashing or raising SystemError.
 
+import importlib
+import types
+import typing
 import unittest
 
 import testlib
 
 import lmdb
 
+_testcapi = None  # type: typing.Optional[types.ModuleType]
 try:
-    import _testcapi
+    _testcapi = importlib.import_module('_testcapi')
 except ImportError:
     _testcapi = None
 
@@ -40,17 +44,19 @@ HAVE_NOMEMORY = (lmdb.Environment.__module__ != 'lmdb.cffi' and
 
 
 def fail_each_allocation(test, fn, limit=5000, clean_runs=20):
+    capi = _testcapi
+    assert capi is not None
     fn()  # build any lazily initialised state outside the failing window
     clean = 0
     for n in range(limit):
-        _testcapi.set_nomemory(n, n + 1)
+        capi.set_nomemory(n, n + 1)
         try:
             fn()
         except MemoryError:
             clean = 0
             continue
         finally:
-            _testcapi.remove_mem_hooks()
+            capi.remove_mem_hooks()
         clean += 1
         if clean == clean_runs:
             return
@@ -71,8 +77,7 @@ class NoMemoryTest(unittest.TestCase):
         fail_each_allocation(self, self.env.flags)
 
     def test_db_flags(self):
-        with self.env.begin() as txn:
-            fail_each_allocation(self, lambda: self.db.flags(txn))
+        fail_each_allocation(self, self.db.flags)
 
 
 if __name__ == '__main__':
