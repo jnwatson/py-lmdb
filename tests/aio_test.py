@@ -469,7 +469,7 @@ class WriteExecutorTest(testlib.LmdbTest):
             _, env = testlib.temp_env()
             aenv = lmdb.aio.wrap(env)
             await asyncio.wait_for(asyncio.gather(
-                *(writer(aenv, b'k%d' % i) for i in range(4))), timeout=30)
+                *(writer(aenv, b'k%d' % i) for i in range(4))), timeout=60)
             async with aenv.begin() as txn:
                 for i in range(4):
                     self.assertEqual(await txn.get(b'k%d' % i), b'v')

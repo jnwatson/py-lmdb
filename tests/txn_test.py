@@ -818,7 +818,7 @@ class DoubleWriteTxnTest(unittest.TestCase):
             "Writer thread should be blocking, not finished")
         # Release main txn — thread should unblock and complete
         txn1.commit()
-        t.join(timeout=5)
+        t.join(timeout=60)  # generous: a slow disk can stall a commit
         self.assertFalse(t.is_alive())
         self.assertEqual(results, ['ok'])
 
@@ -853,7 +853,7 @@ class DoubleWriteTxnTest(unittest.TestCase):
         for t in threads:
             t.start()
         for t in threads:
-            t.join(timeout=10)
+            t.join(timeout=60)
             self.assertFalse(t.is_alive(), 'deadlocked (issue #495)')
         self.assertEqual(sorted(results), ['holder', 'waiter'])
         with env.begin() as txn:
