@@ -2910,9 +2910,20 @@ class Cursor:
                     val = self._to_py(self._val)
 
                     if dupfixed_bytes:
-                        gen = (
-                            (key, val[i:i + dupfixed_bytes])
-                            for i in range(0, len(val), dupfixed_bytes))
+                        size = self._val.mv_size
+                        if size % dupfixed_bytes:
+                            raise ValueError(
+                                "dupfixed_bytes does not match the "
+                                "database's value size")
+                        if self._to_py is _mvbuf:
+                            p = _ffi.cast('char *', self._val.mv_data)
+                            gen = (
+                                (key, _ffi.buffer(p + i, dupfixed_bytes))
+                                for i in range(0, size, dupfixed_bytes))
+                        else:
+                            gen = (
+                                (key, val[i:i + dupfixed_bytes])
+                                for i in range(0, size, dupfixed_bytes))
                         if keyfixed:
                             for k, v in gen:
                                 a += k

@@ -72,23 +72,38 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  	if (env->me_flags & MDB_WRITEMAP) {
  		np = (MDB_page *)(env->me_map + env->me_psize * pgno);
  	} else {
-@@ -2442,7 +2478,8 @@
+@@ -2442,7 +2478,16 @@
  		txn->mt_next_pgno = pgno + num;
  	}
  	np->mp_pgno = pgno;
 -	mdb_page_dirty(txn, np);
-+	if ((rc = mdb_page_dirty(txn, np)) != MDB_SUCCESS)
++	if ((rc = mdb_page_dirty(txn, np)) != MDB_SUCCESS) {
++		/* np is not on the dirty list, so abort would not free it */
++		if (!(env->me_flags & MDB_WRITEMAP)) {
++			if (num == 1)
++				mdb_page_free(env, np);
++			else
++				free(np);
++		}
 +		goto fail;
++	}
  	*mp = np;
  
  	return MDB_SUCCESS;
-@@ -2529,7 +2566,8 @@
+@@ -2529,7 +2574,15 @@
  				 * page remains spilled until child commits
  				 */
  
 -			mdb_page_dirty(txn, np);
-+			if (mdb_page_dirty(txn, np) != MDB_SUCCESS)
++			if (mdb_page_dirty(txn, np) != MDB_SUCCESS) {
++				if (!(env->me_flags & MDB_WRITEMAP)) {
++					if (num == 1)
++						mdb_page_free(env, np);
++					else
++						free(np);
++				}
 +				return MDB_CORRUPTED;
++			}
  			np->mp_flags |= P_DIRTY;
  			*ret = np;
  			break;
