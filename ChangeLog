@@ -15,10 +15,14 @@ Bug fixes
   Counters already inflated by the old engines stay inflated; LMDB does not
   use them for anything but ``stat()``.
 
-- ``lmdb.verify`` reported "record says" errors for healthy ``dupsort``
-  databases written by LMDB 0.9.36 or 1.0.2, including by py-lmdb 3.0.x,
-  after a key with a duplicate sub-tree had been deleted.  It now accepts
-  counts above the walked total for ``dupsort`` databases.
+- ``lmdb.verify`` and ``python -m lmdb verify`` have a new option,
+  ``tolerate_dupsort_overcount=True`` / ``--tolerate-dupsort-overcount``,
+  for ``dupsort`` databases written by LMDB 0.9.36 or 1.0.2 (py-lmdb 3.0.0
+  to 3.0.2).  Those versions left page counts above the true total after a
+  key with a duplicate sub-tree was deleted, which ``verify`` reports as a
+  "record says" error.  The default is still to report it, now naming the
+  likely cause and the option.  A count that has wrapped below zero is
+  reported with either setting.
 
 2026-12-31 3.0.2
 ################
