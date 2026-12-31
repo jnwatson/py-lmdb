@@ -11,11 +11,12 @@ on:
 permissions:
   contents: read
 
-# A newer master push cancels the older master run; every other ref,
-# tags included, gets its own group and is never cancelled.
+# A newer master push or PR commit cancels the older run for that branch
+# or PR; every other ref, tags included, gets its own group and is never
+# cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/master' && 'master' || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
+  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/master' || github.event_name == 'pull_request') && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/master' || github.event_name == 'pull_request' }}
 
 jobs:
   test:
