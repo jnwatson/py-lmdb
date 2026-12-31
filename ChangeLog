@@ -16,6 +16,10 @@ Bug fixes
   instead of ``MemoryError`` when an allocation failed while building the
   result.
 
+- A write transaction leaked a page when py-lmdb's free-list validation
+  rejected a corrupt free-DB record listing the same page twice.  This only
+  affected corrupt databases; the error itself was already reported.
+
 - ``Cursor.getmulti()`` now raises ``ValueError`` when ``dupfixed_bytes``
   does not evenly divide the values LMDB returns.  Previously the C extension
   silently dropped the leftover bytes and CFFI returned a short final value.
