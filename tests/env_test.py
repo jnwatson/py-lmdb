@@ -594,7 +594,7 @@ class SetMapSizeConcurrencyTest(unittest.TestCase):
         size = PAGE_SIZE * 64
         start = time.time()
         deadline = start + self.DURATION
-        # Slow builds (ASan) can spend the whole window losing to the writer;
+        # The writer can win every race in the window on a slow machine, so
         # keep going, up to a cap, until at least one resize lands.
         hard_deadline = start + self.DURATION * 15
         resizes = 0
