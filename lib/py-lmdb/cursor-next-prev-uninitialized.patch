@@ -2,7 +2,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 index 9fcc6f9..25030ea 100644
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -5999,8 +5999,11 @@
+@@ -6024,8 +6024,11 @@
  	if ((mc->mc_flags & C_DEL && op == MDB_NEXT_DUP))
  		return MDB_NOTFOUND;
  
@@ -15,7 +15,7 @@ index 9fcc6f9..25030ea 100644
  
  	mp = mc->mc_pg[mc->mc_top];
  
-@@ -6082,6 +6085,8 @@
+@@ -6107,6 +6110,8 @@
  	int rc;
  
  	if (!(mc->mc_flags & C_INITIALIZED)) {

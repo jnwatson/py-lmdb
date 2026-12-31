@@ -236,7 +236,7 @@ typedef int mdb_filehandle_t;
 /** Library minor version */
 #define MDB_VERSION_MINOR	0
 /** Library patch version */
-#define MDB_VERSION_PATCH	2
+#define MDB_VERSION_PATCH	4
 
 /** Combine args a,b,c into a single integer for easy version comparisons */
 #define MDB_VERINT(a,b,c)	(((a) << 24) | ((b) << 16) | (c))
@@ -246,7 +246,7 @@ typedef int mdb_filehandle_t;
 	MDB_VERINT(MDB_VERSION_MAJOR,MDB_VERSION_MINOR,MDB_VERSION_PATCH)
 
 /** The release date of this library version */
-#define MDB_VERSION_DATE	"Aug 6, 2026"
+#define MDB_VERSION_DATE	"Dec 04, 2026"
 
 /** A stringifier for the version info */
 #define MDB_VERSTR(a,b,c,d)	"LMDB " #a "." #b "." #c ": (" d ")"
@@ -372,6 +372,15 @@ typedef void (MDB_sum_func)(const MDB_val *src, MDB_val *dst, const MDB_val *key
 #define MDB_PREVSNAPSHOT	0x2000000
 	/** don't use a single mmap, remap individual chunks (needs MDB_RPAGE_CACHE) */
 #define MDB_REMAP_CHUNKS	0x4000000
+/** @} */
+
+/** @defgroup	mdb_txn	Transaction Commit Flags
+ *	@{
+ */
+	/** keep txn on commit failure */
+#define MDB_TXN_KEEP	0x40
+	/** prepare txn, don't fully commit */
+#define MDB_TXN_PREPARE	0x80
 /** @} */
 
 /**	@defgroup	mdb_dbi_open	Database Flags
@@ -1253,6 +1262,33 @@ int  mdb_txn_prepare(MDB_txn *txn);
 	 * </ul>
 	 */
 int  mdb_env_rollback(MDB_env *env, mdb_size_t txnid);
+
+	/** @brief Commit all the operations of a transaction into the database.
+	 *
+	 * The same as #mdb_txn_commit() if it succeeds. On failure, the
+	 * transaction handle is not freed and must be freed using
+	 * #mdb_txn_abort().
+	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+	 * @param[in] flags Special options for this commit. This parameter must
+	 * be set to 0 or by bitwise OR'ing together one or more of the values
+	 * described here.
+	 * <ul>
+	 *	<li>#MDB_TXN_KEEP
+	 *		Normal behavior if the commit succeeds. On failure, the
+	 *		transaction handle is not freed and must be freed using #mdb_txn_abort().
+	 *	<li>#MDB_TXN_PREPARE
+	 *		Prepare to commit, same as #mdb_txn_prepare().
+	 * </ul>
+	 * @return A non-zero error value on failure and 0 on success. Some possible
+	 * errors are:
+	 * <ul>
+	 *	<li>EINVAL - an invalid parameter was specified.
+	 *	<li>ENOSPC - no more disk space.
+	 *	<li>EIO - a low-level I/O error occurred while writing.
+	 *	<li>ENOMEM - out of memory.
+	 * </ul>
+	 */
+int  mdb_txn_commit2(MDB_txn *txn, unsigned int flags);
 
 	/** @brief Abandon all the operations of the transaction instead of saving them.
 	 *

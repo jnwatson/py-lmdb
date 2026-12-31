@@ -2,7 +2,7 @@
 
 The 0.9 series in this directory is the long-standing baseline; its patches
 are listed in `setup.py`'s `ENGINES` table and apply cleanly to the bundled
-LMDB 0.9.36 sources. This file records **open items** against it, plus
+LMDB 0.9.38 sources. This file records **open items** against it, plus
 findings worth keeping next to the patch that resolved them.
 
 For the 1.0 tree, see `lib1/py-lmdb/PATCH-STATUS.md`, which additionally
@@ -55,6 +55,36 @@ Tracked in issue #484.
 None currently recorded against this tree beyond the `MDB_WRITEMAP` scope
 limit above. See `lib1/py-lmdb/PATCH-STATUS.md` for items that affect both
 engines but were found during the 1.0 port.
+
+## Rebasing onto 0.9.38
+
+0.9.37 (2026-10-21) and 0.9.38 (2026-12-04) contains:
+
+- ITS#10615: on OpenBSD, which has no unified buffer cache, `msync` after
+  each write so the map sees it. A no-op elsewhere.
+- ITS#10642: `mdb_subdb_adjust()` read an `MDB_db` straight out of node
+  data, which is not aligned. Undefined behaviour, and a possible fault on
+  strict-alignment CPUs.
+- ITS#10643: deleting a DUPSORT key with a dup sub-tree did not subtract the
+  sub-tree's pages from the DB's `md_branch_pages`/`md_leaf_pages`.
+- ITS#10655: new `mdb_txn_commit2()` with `MDB_TXN_KEEP`. py-lmdb does
+  not call it; `rename.h` gained an entry so the two engines' copies do not
+  collide at link time.
+
+ITS#10642 and ITS#10643 fix the ITS#9388 counter change that first shipped
+in 0.9.36 and 1.0.2.
+
+Neither overlaps any patch in this series, so **every patch is still
+needed** and none changed content. The series was regenerated with
+`misc/renumber-patches.py env-copy-txn`; each patch differs from its
+predecessor in `@@` lines alone, and the series applies with no offset or
+fuzz under both GNU `patch` and `patch_ng`.
+
+Cross-checked by test. Every test skipped under `LMDB_PURE` was run one at a
+time, without the skip, against pristine 0.9.36 and pristine 0.9.38; each
+gave the same outcome (crash, failure or pass) on both, so the patches that
+were load-bearing before still are. `misc/run-upstream-mtests.sh` reports the
+patched 0.9.38 tree identical to pristine across `mtest` through `mtest5`.
 
 ## Rebasing onto 0.9.36
 

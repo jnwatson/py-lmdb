@@ -34,11 +34,14 @@ verifier rejects it -- the two halves together are the "passes verify <=> safe
 for the engine" claim the tool rests on.
 """
 
+import contextlib
+import io
 import os
 import struct
 import unittest
 
 import lmdb
+import lmdb.tool
 from lmdb import verify as V
 
 import testlib
@@ -419,6 +422,115 @@ class VerifyPositiveTest(LmdbTest):
         lay.set64(doff + 16, 1)                     # md_leaf_pages
         with open(data, 'wb') as f:
             f.write(lay.raw)
+        self.assertEqual(V.verify(path), [])
+
+    def _its10643_overcount_file(self):
+        # LMDB 0.9.36 and 1.0.2 did not subtract a deleted key's dup sub-tree
+        # from md_branch/leaf_pages (ITS#10643), so files they wrote can claim
+        # more pages than the aggregate.  Model one by inflating the counters.
+        path = temp_dir()
+
+        def fn(e):
+            db = e.open_db(b'df', dupsort=True, dupfixed=True)
+            with e.begin(write=True) as t:
+                for i in range(4):
+                    for j in range(5000):
+                        t.put(b'k%d' % i, struct.pack('<Q', j), db=db)
+        _build(path, fn)
+        data = os.path.join(path, 'data.mdb')
+        with open(data, 'rb') as f:
+            raw = bytearray(f.read())
+        lay = _Layout(raw)
+        doff = lay.named_db_record()
+        if doff is None:
+            self.skipTest('could not locate the named-DB record')
+        lay.set64(doff + 8, lay.u64(doff + 8) + 7)      # md_branch_pages
+        lay.set64(doff + 16, lay.u64(doff + 16) + 50)   # md_leaf_pages
+        with open(data, 'wb') as f:
+            f.write(lay.raw)
+        return path
+
+    def test_its10643_dupsort_overcount_strict(self):
+        errs = V.verify(self._its10643_overcount_file())
+        self.assertEqual(len(errs), 2, errs)
+        for e in errs:
+            self.assertIn('record says', e)
+            self.assertIn('ITS#10643', e)
+            self.assertIn('--tolerate-dupsort-overcount', e)
+
+    def test_its10643_dupsort_overcount_tolerated(self):
+        path = self._its10643_overcount_file()
+        self.assertEqual(
+            V.verify(path, tolerate_dupsort_overcount=True), [])
+
+    def test_its10643_tolerance_keeps_lower_bound(self):
+        # The option only lifts the upper bound; an undercount still fails.
+        path = self._its10643_overcount_file()
+        data = os.path.join(path, 'data.mdb')
+        with open(data, 'rb') as f:
+            lay = _Layout(bytearray(f.read()))
+        doff = lay.named_db_record()
+        assert doff is not None
+        lay.set64(doff + 16, 0)                         # md_leaf_pages
+        with open(data, 'wb') as f:
+            f.write(lay.raw)
+        errs = V.verify(path, tolerate_dupsort_overcount=True)
+        self.assertTrue(any('record says 0' in e for e in errs), errs)
+
+    def test_wrapped_dupsort_count_not_tolerated(self):
+        # 0.9.36+ subtracting a dup sub-tree from a pre-ITS#9388 count can
+        # wrap it below zero; the overcount option must not hide that.
+        path = self._its10643_overcount_file()
+        data = os.path.join(path, 'data.mdb')
+        with open(data, 'rb') as f:
+            lay = _Layout(bytearray(f.read()))
+        doff = lay.named_db_record()
+        assert doff is not None
+        lay.set64(doff + 16, (1 << 64) - 12)            # md_leaf_pages
+        with open(data, 'wb') as f:
+            f.write(lay.raw)
+        for tolerate in (False, True):
+            errs = V.verify(path, tolerate_dupsort_overcount=tolerate)
+            self.assertTrue(any('wrapped below zero' in e for e in errs),
+                            errs)
+
+    def test_its10643_cli_option(self):
+        path = self._its10643_overcount_file()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                lmdb.tool.main(['verify', path])
+        self.assertEqual(cm.exception.code, 1)
+        self.assertIn('--tolerate-dupsort-overcount', out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            lmdb.tool.main(['verify', '--tolerate-dupsort-overcount', path])
+        self.assertEqual(out.getvalue(), 'verify: OK\n')
+
+    def test_dupsort_delete_counters(self):
+        # ITS#10643: deleting a key with a dup sub-tree must drop its pages
+        # from the DB's counters.
+        path = temp_dir()
+        stats = []
+
+        def fn(e):
+            v = e.lib_version()
+            if v < (0, 9, 37) or (1, 0, 0) <= v < (1, 0, 3):
+                self.skipTest('engine predates ITS#10643')
+            db = e.open_db(b'df', dupsort=True, dupfixed=True)
+            with e.begin(write=True) as t:
+                for i in range(4):
+                    for j in range(5000):
+                        t.put(b'k%d' % i, struct.pack('<Q', j), db=db)
+                stats.append(t.stat(db))
+            with e.begin(write=True) as t:
+                t.delete(b'k0', db=db)
+                t.delete(b'k1', db=db)
+                stats.append(t.stat(db))
+        _build(path, fn)
+        before, after = stats
+        self.assertLess(after['leaf_pages'], before['leaf_pages'])
         self.assertEqual(V.verify(path), [])
 
     # -- crash consistency: garbage outside the committed snapshot is fine --

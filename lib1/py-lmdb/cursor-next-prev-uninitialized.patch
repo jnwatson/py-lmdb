@@ -1,7 +1,7 @@
 diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -7876,8 +7876,11 @@
+@@ -7903,8 +7903,11 @@
  	if ((mc->mc_flags & C_DEL && op == MDB_NEXT_DUP))
  		return MDB_NOTFOUND;
  
@@ -14,7 +14,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  
  	mp = mc->mc_pg[mc->mc_top];
  
-@@ -7962,6 +7965,8 @@
+@@ -7989,6 +7992,8 @@
  	int rc;
  
  	if (!(mc->mc_flags & C_INITIALIZED)) {

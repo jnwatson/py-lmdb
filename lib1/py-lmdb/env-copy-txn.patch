@@ -1,7 +1,7 @@
 diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -11514,12 +11514,12 @@
+@@ -11547,12 +11547,12 @@
  
  	/** Copy environment with compaction. */
  static int ESECT
@@ -16,7 +16,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  	pthread_t thr;
  	pgno_t root, new_root;
  	int rc = MDB_SUCCESS;
-@@ -11549,9 +11549,11 @@
+@@ -11582,9 +11582,11 @@
  	if (rc)
  		goto done;
  
@@ -31,7 +31,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  
  	mp = (MDB_page *)my.mc_wbuf[0];
  	memset(mp, 0, NUM_METAS * env->me_psize);
-@@ -11611,7 +11613,8 @@
+@@ -11644,7 +11646,8 @@
  		my.mc_error = rc;
  	mdb_env_cthr_toggle(&my, 1 | MDB_EOF);
  	rc = THREAD_FINISH(thr);
@@ -41,7 +41,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  
  done:
  #ifdef _WIN32
-@@ -11750,12 +11753,22 @@
+@@ -11783,12 +11786,22 @@
  }
  
  int ESECT
@@ -66,7 +66,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  }
  
  int ESECT
-@@ -11781,13 +11794,19 @@
+@@ -11814,13 +11827,19 @@
  int ESECT
  mdb_env_copy2(MDB_env *env, const char *path, unsigned int flags)
  {
@@ -90,7 +90,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 diff --git a/libraries/liblmdb/lmdb.h b/libraries/liblmdb/lmdb.h
 --- a/libraries/liblmdb/lmdb.h
 +++ b/libraries/liblmdb/lmdb.h
-@@ -780,9 +780,14 @@
+@@ -789,9 +789,14 @@
  	 *		consumes more CPU and runs more slowly than the default.
  	 *		Currently it fails if the environment has suffered a page leak.
  	 * </ul>
@@ -105,7 +105,7 @@ diff --git a/libraries/liblmdb/lmdb.h b/libraries/liblmdb/lmdb.h
  
  	/** @brief Copy an LMDB environment to the specified file descriptor,
  	 *	with options.
-@@ -799,9 +804,13 @@
+@@ -808,9 +813,13 @@
  	 * have already been opened for Write access.
  	 * @param[in] flags Special options for this operation.
  	 * See #mdb_env_copy2() for options.

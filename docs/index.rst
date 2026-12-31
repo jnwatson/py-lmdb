@@ -1247,6 +1247,13 @@ list of problem strings (empty if the file is sound) and raises
 ``verify.VerifyError`` if the file cannot be verified at all, for example
 because it is not an LMDB file or is a 32-bit or foreign-endian file.
 
+LMDB 0.9.36 and 1.0.2, bundled with py-lmdb 3.0.0 to 3.0.2, could leave a
+``dupsort`` database's page counts too high after deleting a key whose
+duplicates had their own sub-tree (ITS#10643). The counts only feed
+``stat()``, but ``verify`` reports them by default. Pass
+``--tolerate-dupsort-overcount`` (``tolerate_dupsort_overcount=True`` in
+Python) to accept them.
+
 Once a file passes ``verify``, you may treat it as trusted, subject to these
 operational caveats:
 

@@ -1,7 +1,7 @@
 diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -9456,10 +9456,11 @@
+@@ -9487,10 +9487,11 @@
  	int toggle = 0, rc;
  	size_t wsize;
  #ifdef _WIN32
@@ -14,7 +14,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  #define DO_WRITE(rc, fd, ptr, w2, len)	len = write(fd, ptr, w2); rc = (len >= 0)
  #ifdef F_SETNOSIGPIPE
  	/* OS X delivers SIGPIPE to the whole process, not the thread that caused it.
-@@ -9488,7 +9489,10 @@
+@@ -9519,7 +9520,10 @@
  again:
  		rc = MDB_SUCCESS;
  		while (wsize > 0 && !my->mc_error) {

@@ -1,7 +1,7 @@
 diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -2718,8 +2718,9 @@
+@@ -2729,8 +2729,9 @@
  	return oldest;
  }
  
@@ -13,7 +13,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  mdb_page_dirty(MDB_txn *txn, MDB_page *mp)
  {
  	MDB_ID2 mid;
-@@ -2727,13 +2728,22 @@
+@@ -2738,13 +2739,22 @@
  
  	if (txn->mt_flags & MDB_TXN_WRITEMAP) {
  		txn->mt_flags |= MDB_TXN_DIRTY;
@@ -38,7 +38,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  }
  
  /** Allocate page numbers and memory for writing.  Maintain me_pglast,
-@@ -2894,6 +2904,18 @@
+@@ -2905,6 +2915,18 @@
  			goto fail;
  
  		idl = (MDB_ID *) data.mv_data;
@@ -57,7 +57,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  		i = idl[0];
  		if (!mop) {
  			if (!(env->me_pghead = mop = mdb_midl_alloc(i))) {
-@@ -2943,6 +2965,20 @@
+@@ -2954,6 +2976,20 @@
  #endif
  
  search_done:
@@ -78,7 +78,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  	if (env->me_flags & MDB_WRITEMAP) {
  		np = (MDB_page *)(env->me_map + env->me_psize * pgno);
  	} else {
-@@ -2972,7 +3008,16 @@
+@@ -2983,7 +3019,16 @@
  #if OVERFLOW_NOTYET
  	mdb_page_dirty(txn, np, ov);
  #else
@@ -96,7 +96,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  #endif
  	*mp = np;
  
-@@ -3065,7 +3110,13 @@
+@@ -3076,7 +3121,13 @@
  				 * page remains spilled until child commits
  				 */
  

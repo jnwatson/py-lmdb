@@ -1,7 +1,7 @@
 diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -9644,6 +9644,11 @@
+@@ -9677,6 +9677,11 @@
  	node = NODEPTR(mp, indx);
  	sp = (MDB_page *)NODEDATA(node);
  	delta = SIZELEFT(sp);

@@ -1,7 +1,7 @@
 diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -8439,6 +8439,8 @@
+@@ -8466,6 +8466,8 @@
  				MDB_GET_KEY(leaf, key);
  				if (data) {
  					if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
@@ -10,7 +10,7 @@ diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
  						rc = mdb_cursor_get(&mc->mc_xcursor->mx_cursor, data, NULL, MDB_GET_CURRENT);
  					} else {
  						rc = mdb_node_read(mc, leaf, data);
-@@ -9250,6 +9252,8 @@
+@@ -9279,6 +9281,8 @@
  	leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
  
  	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
