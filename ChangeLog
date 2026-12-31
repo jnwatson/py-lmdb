@@ -1,5 +1,8 @@
-UNRELEASED
-##########
+2026-12-31 3.0.2
+################
+
+3.0.1 was never published to PyPI, so this release also contains everything
+listed under 3.0.1 below.
 
 Bug fixes
 ---------
@@ -29,6 +32,13 @@ Bug fixes
 - CFFI: in a ``buffers=True`` transaction, ``Cursor.getmulti()`` with
   ``dupfixed_bytes`` returned values as ``bytes``; they are now buffers, as
   in the C extension.
+
+- Fixed function pointer type mismatches in the C extension, which were
+  undefined behaviour and failed under control-flow integrity checks such
+  as Clang's KCFI.  Contributed by @mkruskal-google (#517).
+
+- Published wheels and sdists no longer record the build machine's checkout
+  path.  Contributed by @msuozzo (#519).
 
 
 2026-10-19 3.0.1
