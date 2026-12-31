@@ -592,10 +592,15 @@ class SetMapSizeConcurrencyTest(unittest.TestCase):
             t.start()
 
         size = PAGE_SIZE * 64
-        deadline = time.time() + self.DURATION
+        start = time.time()
+        deadline = start + self.DURATION
+        # Slow builds (ASan) can spend the whole window losing to the writer;
+        # keep going, up to a cap, until at least one resize lands.
+        hard_deadline = start + self.DURATION * 15
         resizes = 0
         try:
-            while time.time() < deadline:
+            while (time.time() < deadline or
+                   (resizes == 0 and time.time() < hard_deadline)):
                 size += PAGE_SIZE * 8
                 try:
                     env.set_mapsize(size)
