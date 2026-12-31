@@ -1,14 +1,44 @@
-# py-lmdb patch status against LMDB 1.0.2
+# py-lmdb patch status against LMDB 1.0.4
 
 Outcome of porting the `lib/py-lmdb/` patch series (written against LMDB
-0.9.x, now 0.9.36) to the bundled LMDB 1.0 tree, now 1.0.2 (tag
-`LMDB_1.0.2`, released 2026-09-08). The port was done against 1.0.1; see
-"LMDB 1.0.2" below for the re-check. The ported series lives alongside this
+0.9.x, now 0.9.38) to the bundled LMDB 1.0 tree, now 1.0.4 (tag
+`LMDB_1.0.4`, released 2026-12-04). The port was done against 1.0.1; see
+"LMDB 1.0.3 and 1.0.4" and "LMDB 1.0.2" below for the re-checks. The ported series lives alongside this
 file and is registered in `setup.py`'s `ENGINES` table.
 
 Each patch here is diffed against the tree state after all preceding patches,
 so the series applies without fuzz. Regenerate with the replay approach
 described under "Maintaining this series" below.
+
+## LMDB 1.0.3 and 1.0.4
+
+1.0.3 (2026-10-21) and 1.0.4 (2026-12-04) contains:
+
+- ITS#10615: on OpenBSD, which has no unified buffer cache, `msync` after
+  each write so the map sees it. A no-op elsewhere.
+- ITS#10642: `mdb_subdb_adjust()` read an `MDB_db` straight out of node
+  data, which is not aligned. Undefined behaviour, and a possible fault on
+  strict-alignment CPUs.
+- ITS#10643: deleting a DUPSORT key with a dup sub-tree did not subtract the
+  sub-tree's pages from the DB's `md_branch_pages`/`md_leaf_pages`.
+- ITS#10655: new `mdb_txn_commit2()` with `MDB_TXN_KEEP` (and `MDB_TXN_PREPARE`, equivalent to `mdb_txn_prepare()`). py-lmdb does
+  not call it; `rename.h` gained an entry so the two engines' copies do not
+  collide at link time.
+
+ITS#10642 and ITS#10643 fix the ITS#9388 counter change that first shipped
+in 0.9.36 and 1.0.2.
+
+Neither overlaps any patch in this series, so **every patch is still
+needed** and none changed content. The series was regenerated with
+`misc/renumber-patches.py env-copy-txn`; each patch differs from its
+predecessor in `@@` lines alone, and the series applies with no offset or
+fuzz under both GNU `patch` and `patch_ng`.
+
+Cross-checked by test. Every test skipped under `LMDB_PURE` was run one at a
+time, without the skip, against pristine 1.0.2 and pristine 1.0.4; each
+gave the same outcome (crash, failure or pass) on both, so the patches that
+were load-bearing before still are. `misc/run-upstream-mtests.sh` reports the
+patched 1.0.4 tree identical to pristine across `mtest` through `mtest5`.
 
 ## LMDB 1.0.2
 

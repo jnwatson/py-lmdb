@@ -1,7 +1,7 @@
 diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -5650,6 +5650,14 @@
+@@ -5675,6 +5675,14 @@
  			txn->mt_flags |= MDB_TXN_ERROR;
  			return MDB_CORRUPTED;
  		}

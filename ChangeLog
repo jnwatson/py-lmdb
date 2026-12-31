@@ -1,3 +1,25 @@
+UNRELEASED
+##########
+
+Bug fixes
+---------
+
+- Update the bundled LMDB trees to 0.9.38 and 1.0.4 (both 2026-12-04).
+  They fix two bugs in the ``dupsort`` page counting that 0.9.36 and 1.0.2
+  introduced (ITS#9388).  Deleting a key whose duplicates had grown into
+  their own sub-tree did not subtract that sub-tree's pages, so
+  ``stat()``'s ``branch_pages`` and ``leaf_pages`` crept upward (ITS#10643),
+  and the counter update read a database record from unaligned memory,
+  which is undefined behaviour and can fault on strict-alignment CPUs
+  (ITS#10642).  They also fix cache coherency on OpenBSD (ITS#10615).
+  Counters already inflated by the old engines stay inflated; LMDB does not
+  use them for anything but ``stat()``.
+
+- ``lmdb.verify`` reported "record says" errors for healthy ``dupsort``
+  databases written by LMDB 0.9.36 or 1.0.2, including by py-lmdb 3.0.x,
+  after a key with a duplicate sub-tree had been deleted.  It now accepts
+  counts above the walked total for ``dupsort`` databases.
+
 2026-12-31 3.0.2
 ################
 

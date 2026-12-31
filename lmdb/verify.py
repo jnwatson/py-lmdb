@@ -527,12 +527,15 @@ class _Verifier:
         # file that has seen both writers can hold something in between.  All
         # of those are legitimate at-rest states -- the counters are
         # bookkeeping, not allocator inputs -- so accept the closed range.
+        # 0.9.36 and 1.0.2 writers also never subtracted a deleted key's dup
+        # sub-tree (ITS#10643), so a DUPSORT count has no upper bound.
+        dupsort = bool(db.flags & MDB_DUPSORT)
         for label, lo, hi, claimed in (
                 ('branch pages', ctx['branch'],
                  ctx['branch'] + ctx['dup_branch'], db.branch_pages),
                 ('leaf pages', ctx['leaf'],
                  ctx['leaf'] + ctx['dup_leaf'], db.leaf_pages)):
-            if lo <= claimed <= hi:
+            if lo <= claimed and (claimed <= hi or dupsort):
                 continue
             if lo == hi:
                 self.err('%s DB: walked %d %s, record says %d'

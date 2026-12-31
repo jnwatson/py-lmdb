@@ -421,6 +421,57 @@ class VerifyPositiveTest(LmdbTest):
             f.write(lay.raw)
         self.assertEqual(V.verify(path), [])
 
+    def test_its10643_dupsort_overcount(self):
+        # LMDB 0.9.36 and 1.0.2 did not subtract a deleted key's dup sub-tree
+        # from md_branch/leaf_pages (ITS#10643), so files they wrote can claim
+        # more pages than the aggregate.  Model one by inflating the counters.
+        path = temp_dir()
+
+        def fn(e):
+            db = e.open_db(b'df', dupsort=True, dupfixed=True)
+            with e.begin(write=True) as t:
+                for i in range(4):
+                    for j in range(5000):
+                        t.put(b'k%d' % i, struct.pack('<Q', j), db=db)
+        _build(path, fn)
+        data = os.path.join(path, 'data.mdb')
+        with open(data, 'rb') as f:
+            raw = bytearray(f.read())
+        lay = _Layout(raw)
+        doff = lay.named_db_record()
+        if doff is None:
+            self.skipTest('could not locate the named-DB record')
+        lay.set64(doff + 8, lay.u64(doff + 8) + 7)      # md_branch_pages
+        lay.set64(doff + 16, lay.u64(doff + 16) + 50)   # md_leaf_pages
+        with open(data, 'wb') as f:
+            f.write(lay.raw)
+        self.assertEqual(V.verify(path), [])
+
+    def test_dupsort_delete_counters(self):
+        # ITS#10643: deleting a key with a dup sub-tree must drop its pages
+        # from the DB's counters.
+        path = temp_dir()
+        stats = []
+
+        def fn(e):
+            v = e.lib_version()
+            if v < (0, 9, 37) or (1, 0, 0) <= v < (1, 0, 3):
+                self.skipTest('engine predates ITS#10643')
+            db = e.open_db(b'df', dupsort=True, dupfixed=True)
+            with e.begin(write=True) as t:
+                for i in range(4):
+                    for j in range(5000):
+                        t.put(b'k%d' % i, struct.pack('<Q', j), db=db)
+                stats.append(t.stat(db))
+            with e.begin(write=True) as t:
+                t.delete(b'k0', db=db)
+                t.delete(b'k1', db=db)
+                stats.append(t.stat(db))
+        _build(path, fn)
+        before, after = stats
+        self.assertLess(after['leaf_pages'], before['leaf_pages'])
+        self.assertEqual(V.verify(path), [])
+
     # -- crash consistency: garbage outside the committed snapshot is fine --
 
     def test_trailing_uncommitted_garbage(self):

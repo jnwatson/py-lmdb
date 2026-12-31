@@ -1,7 +1,7 @@
 diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -4439,6 +4439,16 @@
+@@ -4464,6 +4464,16 @@
 
  	if (fd == INVALID_HANDLE_VALUE)
  		rc = ErrCode();

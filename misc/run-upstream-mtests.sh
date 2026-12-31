@@ -50,8 +50,8 @@ build_and_run() {   # <tag> <tree> <label>
     done
 }
 
-for spec in "LMDB_0.9.36 lib build/lib09-plain 0.9" \
-            "LMDB_1.0.2  lib1 build/lib10-plain 1.0"; do
+for spec in "LMDB_0.9.38 lib build/lib09-plain 0.9" \
+            "LMDB_1.0.4  lib1 build/lib10-plain 1.0"; do
     set -- $spec
     tag="$1"; pristine="$here/$2"; patched="$here/$3"; name="$4"
 
