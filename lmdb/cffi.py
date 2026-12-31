@@ -390,18 +390,25 @@ if not lmdb._reading_docs():
     _ffi = cffi.FFI()
     _ffi.cdef(_CFFI_CDEF)
 
+    # Resolve against the source root since PyPy's verify() chdirs to tmpdir.
+    _source_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    def _resolve_paths(paths):
+        return [os.path.join(_source_root, p) for p in paths]
+
     _engines = []
     _verifier_extensions = []
     for _cfg in _engine_cfgs:  # type: ignore[attr-defined]
         _l = _ffi.verify(_CFFI_VERIFY,
                          modulename='lmdb_cffi_' + _cfg['name'],
                          ext_package='lmdb',
-                         sources=_cfg['sources'],
+                         sources=_resolve_paths(_cfg['sources']),
                          extra_compile_args=_config_vars['extra_compile_args'],
-                         include_dirs=(_cfg['include_dirs'] +
-                                       _config_vars['extra_include_dirs']),
+                         include_dirs=_resolve_paths(
+                             _cfg['include_dirs'] +
+                             _config_vars['extra_include_dirs']),
                          libraries=_config_vars['libraries'],
-                         library_dirs=_config_vars['extra_library_dirs'])
+                         library_dirs=_resolve_paths(
+                             _config_vars['extra_library_dirs']))
         _verifier_extensions.append(
             _ffi.verifier.get_extension())  # type: ignore[attr-defined]
         _engines.append(dict(
@@ -413,7 +420,7 @@ if not lmdb._reading_docs():
             data_version=(
                 3 if _l.MDB_VERSION_MAJOR >= 1 else 1),  # type: ignore[attr-defined]
         ))
-    del _cfg, _l
+    del _cfg, _l, _resolve_paths, _source_root
 
     # Engine used for new environments when lib_version= is unspecified:
     # normally the first (oldest) engine, or the engine named by
