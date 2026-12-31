@@ -146,10 +146,12 @@ class InitTest(testlib.LmdbTest):
         txn = env.begin(write=False)
         del txn
 
-        if os.fork() != 0:
-            # I am the parent
-            os.wait()  # Wait for child to finish
-            txn = env.begin(write=False)  # Used to raise MDB_BAD_RSLOT (#346)
+        pid = os.fork()
+        if pid == 0:
+            os._exit(0)  # or the child runs the rest of the suite too
+
+        os.waitpid(pid, 0)
+        txn = env.begin(write=False)  # Used to raise MDB_BAD_RSLOT (#346)
 
     @unittest.skipIf(sys.platform.startswith('win'), "No fork on Windows")
     def test_fork_child_dealloc_write_txn(self):

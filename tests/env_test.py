@@ -581,6 +581,8 @@ class SetMapSizeConcurrencyTest(unittest.TestCase):
                 try:
                     with env.begin(write=True) as txn:
                         txn.put(b'wkey', b'wval')
+                    # Drop the GIL between txns, or set_mapsize can starve.
+                    time.sleep(0.001)
                 except Exception as e:
                     if not tolerated(e):
                         failures.append(e)
@@ -592,15 +594,10 @@ class SetMapSizeConcurrencyTest(unittest.TestCase):
             t.start()
 
         size = PAGE_SIZE * 64
-        start = time.time()
-        deadline = start + self.DURATION
-        # The writer can win every race in the window on a slow machine, so
-        # keep going, up to a cap, until at least one resize lands.
-        hard_deadline = start + self.DURATION * 15
+        deadline = time.time() + self.DURATION
         resizes = 0
         try:
-            while (time.time() < deadline or
-                   (resizes == 0 and time.time() < hard_deadline)):
+            while time.time() < deadline:
                 size += PAGE_SIZE * 8
                 try:
                     env.set_mapsize(size)
