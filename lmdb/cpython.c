@@ -3479,6 +3479,9 @@ cursor_get_multi(PyObject *self_, PyObject *args, PyObject *kwds)
                 goto failiter;
             } else {
                 key = obj_from_val(&self->key, as_buffer);
+                if(! key) {
+                    goto failiter;
+                }
                 ENV_PRELOAD_UNLOCKED(self->trans->env, 0, self->val.mv_data, self->val.mv_size);
 
                 if(!arg.dupfixed_bytes) {
@@ -3508,18 +3511,18 @@ cursor_get_multi(PyObject *self_, PyObject *args, PyObject *kwds)
                             PyErr_SetString(PyExc_OverflowError,
                                 "key+value size overflow in getmulti "
                                 "(corrupt database?)");
-                            goto failiter;
+                            goto failkey;
                         }
                         item_size = key_size + val_size;
                         if (arg.keyfixed) { /* Init structured array buffer */
                             if (SIZE_MUL_OVERFLOW(buffer_size, item_size)) {
                                 PyErr_NoMemory();
-                                goto failiter;
+                                goto failkey;
                             }
                             buffer = malloc(buffer_size * item_size);
                             if (! buffer) {
                                 PyErr_NoMemory();
-                                goto failiter;
+                                goto failkey;
                             }
                         }
                         first = false;
@@ -3531,7 +3534,7 @@ cursor_get_multi(PyObject *self_, PyObject *args, PyObject *kwds)
                         PyErr_SetString(PyExc_ValueError,
                             "keyfixed=True requires all keys to be the same "
                             "size");
-                        goto failiter;
+                        goto failkey;
                     }
 
                     for(i=0; i<items; i++) {
@@ -3544,12 +3547,12 @@ cursor_get_multi(PyObject *self_, PyObject *args, PyObject *kwds)
                                 size_t new_size;
                                 if (buffer_size > SIZE_MAX / 2) {
                                     PyErr_NoMemory();
-                                    goto failiter;
+                                    goto failkey;
                                 }
                                 new_size = buffer_size * 2;
                                 if (SIZE_MUL_OVERFLOW(new_size, item_size)) {
                                     PyErr_NoMemory();
-                                    goto failiter;
+                                    goto failkey;
                                 }
                                 new_buffer = realloc(buffer,
                                                      new_size * item_size);
@@ -3557,7 +3560,7 @@ cursor_get_multi(PyObject *self_, PyObject *args, PyObject *kwds)
                                     /* Original `buffer` still valid; the
                                      * failiter cleanup frees it. */
                                     PyErr_NoMemory();
-                                    goto failiter;
+                                    goto failkey;
                                 }
                                 buffer = new_buffer;
                                 buffer_size = new_size;
@@ -3645,6 +3648,8 @@ cursor_get_multi(PyObject *self_, PyObject *args, PyObject *kwds)
         return pylist;
     }
 
+failkey:
+    Py_DECREF(key);
 failiter:
     Py_DECREF(item);
     Py_DECREF(iter);
