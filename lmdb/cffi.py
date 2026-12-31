@@ -2915,7 +2915,8 @@ class Cursor:
                             for i in range(0, len(val), dupfixed_bytes))
                         if keyfixed:
                             for k, v in gen:
-                                a.extend(k + v)
+                                a += k
+                                a += v
                         else:
                             for k, v in gen:
                                 lst.append((k, v))

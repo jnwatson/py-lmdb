@@ -1,3 +1,4 @@
+import sys
 import unittest
 
 import testlib, struct
@@ -116,6 +117,18 @@ class GetMultiTestDupsortDupfixedKeyfixed(GetMultiTestBase):
             ))
         self.assertEqual(all(asserts), True)
 
+    def testGetMultiBuffers(self):
+        # CFFI raised TypeError for keyfixed=True with buffers=True.
+        expected = bytes(self.c.getmulti(
+            KEYSFIXED, dupdata=True,  # type: ignore[arg-type]
+            dupfixed_bytes=1, keyfixed=True))
+        self.txn.commit()
+        with self.env.begin(db=self.db, buffers=True) as txn:
+            got = bytes(txn.cursor().getmulti(
+                KEYSFIXED, dupdata=True,  # type: ignore[arg-type]
+                dupfixed_bytes=1, keyfixed=True))
+        self.assertEqual(got, expected)
+
 
 class GetMultiKeyfixedMixedKeySizes(unittest.TestCase):
     """keyfixed=True packs a structured array assuming every key is the width
@@ -135,6 +148,28 @@ class GetMultiKeyfixedMixedKeySizes(unittest.TestCase):
             self.assertRaises(
                 ValueError, c.getmulti, [b'a', b'bb'],
                 dupdata=True, dupfixed_bytes=1, keyfixed=True)
+
+    def test_mixed_key_sizes_no_leak(self):
+        # The error exit leaked the key object (#520).
+        _, env = testlib.temp_env(max_dbs=1)
+        with env.begin(write=True) as txn:
+            db = env.open_db(b'mixed', txn=txn, dupsort=True, dupfixed=True)
+            txn.put(b'a' * 16, b'\x01', db=db)
+            txn.put(b'b' * 256, b'\x02', db=db)
+            c = txn.cursor(db=db)
+
+            def call():
+                try:
+                    c.getmulti([b'a' * 16, b'b' * 256], dupdata=True,
+                               dupfixed_bytes=1, keyfixed=True)
+                except ValueError:
+                    pass
+
+            call()
+            before = sys.getallocatedblocks()
+            for _ in range(1000):
+                call()
+            self.assertLess(sys.getallocatedblocks() - before, 100)
 
 
 if __name__ == '__main__':

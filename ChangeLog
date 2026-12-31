@@ -1,3 +1,18 @@
+UNRELEASED
+##########
+
+Bug fixes
+---------
+
+- ``Cursor.getmulti()`` with ``dupfixed_bytes`` leaked the key object on
+  every error exit, such as the ``ValueError`` from ``keyfixed=True`` with
+  keys of different sizes, and segfaulted if allocating the key failed.
+  Reported, with the fix, by @MaGaroo (#520).
+
+- CFFI: ``Cursor.getmulti(..., keyfixed=True)`` raised ``TypeError`` in a
+  ``buffers=True`` transaction.
+
+
 2026-10-19 3.0.1
 ################
 
