@@ -700,7 +700,7 @@ if sys.version_info[:2] >= (3, 4):
             env = lmdb.open(path, max_dbs=10, map_size=MINDBSIZE, readonly=True)
             proc = mpctx.Process(target=self.do_resize, args=(path,))
             proc.start()
-            proc.join(5)
+            proc.join(60)  # generous: slow under ASan
             assert proc.exitcode is not None
             self.assertRaises(lmdb.MapResizedError, env.open_db, b'foo')
 
