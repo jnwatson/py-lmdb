@@ -69,11 +69,14 @@ Basic tools for working with LMDB.
     verify: Offline structural audit of a data file (verify-then-trust).
         %prog verify -e /path/to/db     # subdir environment
         %prog verify -s single.mdb      # single-file environment
+        %prog verify --tolerate-dupsort-overcount -e /path/to/db
 
         Reads the file as raw bytes without opening it through liblmdb, and
         checks every invariant the engine's write paths assume.  Exits 0 and
         prints "verify: OK" if the file is sound; otherwise prints each problem
         and exits 1.  Run this on a file you do not control before trusting it.
+        --tolerate-dupsort-overcount accepts dupsort page counters inflated
+        by LMDB 0.9.36/1.0.2 (py-lmdb 3.0.0 to 3.0.2) after deletes.
 
     warm: Read environment into page cache sequentially.
 
@@ -190,6 +193,11 @@ def make_parser():
     group = parser.add_option_group('Options for "readers" command')
     group.add_option('-c', '--clean', action='store_true',
                      help='Clean stale readers? (default: no)')
+    group = parser.add_option_group('Options for "verify" command')
+    group.add_option('--tolerate-dupsort-overcount', action='store_true',
+                     default=False,
+                     help='Accept dupsort page counters above the walked '
+                          'total, as left by LMDB 0.9.36/1.0.2 (ITS#10643)')
     group = parser.add_option_group('Options for "watch" command')
     group.add_option('--csv', action='store_true',
                      help='Generate CSV instead of terminal output.')
@@ -634,7 +642,7 @@ def cmd_stat(opts, args):
 def cmd_verify(opts, args):
     """Fully verify a data file offline, without opening it through liblmdb.
 
-    Usage: %prog verify [-e ENV | <path>] [-s]
+    Usage: %prog verify [-e ENV | <path>] [-s] [--tolerate-dupsort-overcount]
 
     Reads the file as raw bytes and checks every invariant the LMDB write
     paths assume (see lmdb/verify.py).  Prints "verify: OK" and exits 0 if the
@@ -650,7 +658,9 @@ def cmd_verify(opts, args):
     if opts.use_single_file:
         subdir = False
     try:
-        errors = _verify.verify(path, subdir=subdir)
+        errors = _verify.verify(
+            path, subdir=subdir,
+            tolerate_dupsort_overcount=opts.tolerate_dupsort_overcount)
     except _verify.VerifyError as e:
         die('verify: %s', e)
     except OSError as e:

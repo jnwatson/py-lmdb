@@ -96,6 +96,7 @@
 #define mdb_txn_abort                mdb09_txn_abort
 #define mdb_txn_begin                mdb09_txn_begin
 #define mdb_txn_commit               mdb09_txn_commit
+#define mdb_txn_commit2              mdb09_txn_commit2
 #define mdb_txn_env                  mdb09_txn_env
 #define mdb_txn_flags                mdb09_txn_flags
 #define mdb_txn_id                   mdb09_txn_id

@@ -38,7 +38,9 @@ view of the file at rest:
     once;
   * keys are ordered under the comparator each DB's flags imply, and each DB's
     page/entry/depth counters match what the walk actually finds (DUPSORT page
-    counts written before ITS#9388's aggregation are also accepted);
+    counts written before ITS#9388's aggregation are also accepted, and
+    counts inflated by ITS#10643 are accepted with
+    ``tolerate_dupsort_overcount``);
   * no reachable page carries a dirty marker (0.9 ``P_DIRTY``; 1.0 an
     ``mp_txnid`` newer than the committed meta);
   * freeDB records are structurally valid, and -- the global check that only an
@@ -248,9 +250,10 @@ class _Verifier:
     live: bytearray         # bitmap, 1 == reachable
     free: bytearray         # bitmap, 1 == listed in the freeDB
 
-    def __init__(self, f, filesize):
+    def __init__(self, f, filesize, tolerate_dupsort_overcount=False):
         self.f = f                          # a binary file object (seek/read)
         self.filesize = filesize
+        self.tolerate_dupsort_overcount = tolerate_dupsort_overcount
         self.errors = []
         self.free_records = []              # (txnid, idl_bytes) from the freeDB
 
@@ -527,6 +530,11 @@ class _Verifier:
         # file that has seen both writers can hold something in between.  All
         # of those are legitimate at-rest states -- the counters are
         # bookkeeping, not allocator inputs -- so accept the closed range.
+        # 0.9.36 and 1.0.2 writers never subtracted a deleted key's dup
+        # sub-tree (ITS#10643); tolerate_dupsort_overcount accepts that.
+        # Newer writers subtract pages that pre-ITS#9388 counts never held,
+        # which can wrap; that is reported whatever the option says.
+        dupsort = bool(db.flags & MDB_DUPSORT)
         for label, lo, hi, claimed in (
                 ('branch pages', ctx['branch'],
                  ctx['branch'] + ctx['dup_branch'], db.branch_pages),
@@ -534,7 +542,20 @@ class _Verifier:
                  ctx['leaf'] + ctx['dup_leaf'], db.leaf_pages)):
             if lo <= claimed <= hi:
                 continue
-            if lo == hi:
+            if dupsort and claimed >= 1 << 63:
+                self.err('%s DB: walked %d %s (%d with dup sub-trees), record '
+                         'says %d, a count that wrapped below zero; likely '
+                         'written by LMDB 0.9.35 or older, then shrunk by '
+                         '0.9.36 or newer' % (name, lo, label, hi, claimed))
+            elif dupsort and claimed > hi:
+                if self.tolerate_dupsort_overcount:
+                    continue
+                self.err('%s DB: walked %d %s (%d with dup sub-trees), record '
+                         'says %d; likely left by an LMDB 0.9.36/1.0.2 writer '
+                         '(ITS#10643), accept with --tolerate-dupsort-overcount '
+                         '(tolerate_dupsort_overcount=True)'
+                         % (name, lo, label, hi, claimed))
+            elif lo == hi:
                 self.err('%s DB: walked %d %s, record says %d'
                          % (name, lo, label, claimed))
             else:
@@ -998,16 +1019,22 @@ def resolve_data_path(path, subdir=None):
     return path
 
 
-def verify(path, subdir=None):
+def verify(path, subdir=None, tolerate_dupsort_overcount=False):
     """Fully verify an LMDB data file offline.
 
     `path` is an environment (a directory, or a single data file); see
     `resolve_data_path`.  Returns a list of human-readable problem strings; an
     empty list means the file passed every invariant checked.
 
+    `tolerate_dupsort_overcount` accepts a DUPSORT DB whose branch/leaf page
+    counters exceed what the walk finds.  LMDB 0.9.36 and 1.0.2 (py-lmdb
+    3.0.0 to 3.0.2) left such counts after deleting a key whose duplicates
+    had their own sub-tree (ITS#10643); the counters only feed ``stat()``.
+    A count that wrapped below zero is reported either way.
+
     Raises `VerifyError` only when verification cannot begin at all."""
     data_path = resolve_data_path(path, subdir)
     with open(data_path, 'rb') as f:
         f.seek(0, os.SEEK_END)
         filesize = f.tell()
-        return _Verifier(f, filesize).verify()
+        return _Verifier(f, filesize, tolerate_dupsort_overcount).verify()

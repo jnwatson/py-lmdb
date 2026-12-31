@@ -1,7 +1,7 @@
 diff --git a/libraries/liblmdb/mdb.c b/libraries/liblmdb/mdb.c
 --- a/libraries/liblmdb/mdb.c
 +++ b/libraries/liblmdb/mdb.c
-@@ -7060,6 +7060,31 @@
+@@ -7087,6 +7087,31 @@
  					mc->mc_db->md_leaf_pages++;
  			}
  			if (mp != fp) {
