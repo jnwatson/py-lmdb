@@ -1756,11 +1756,14 @@ db_flags(PyObject *self_, PyObject *args, PyObject *kwds)
     if(! dct)
         return NULL;
     f = self->flags;
-    dict_set_bool(dct, "reverse_key", f & MDB_REVERSEKEY);
-    dict_set_bool(dct, "dupsort", f & MDB_DUPSORT);
-    dict_set_bool(dct, "integerkey", f & MDB_INTEGERKEY);
-    dict_set_bool(dct, "integerdup", f & MDB_INTEGERDUP);
-    dict_set_bool(dct, "dupfixed", f & MDB_DUPFIXED);
+    if(dict_set_bool(dct, "reverse_key", f & MDB_REVERSEKEY) ||
+       dict_set_bool(dct, "dupsort", f & MDB_DUPSORT) ||
+       dict_set_bool(dct, "integerkey", f & MDB_INTEGERKEY) ||
+       dict_set_bool(dct, "integerdup", f & MDB_INTEGERDUP) ||
+       dict_set_bool(dct, "dupfixed", f & MDB_DUPFIXED)) {
+        Py_DECREF(dct);
+        return NULL;
+    }
     return dct;
 }
 
@@ -2539,15 +2542,18 @@ env_flags(PyObject *self_, PyObject *Py_UNUSED(ignored))
     dct = PyDict_New();
     if(! dct)
         return NULL;
-    dict_set_bool(dct, "subdir", !(flags & MDB_NOSUBDIR));
-    dict_set_bool(dct, "readonly", flags & MDB_RDONLY);
-    dict_set_bool(dct, "metasync", !(flags & MDB_NOMETASYNC));
-    dict_set_bool(dct, "sync", !(flags & MDB_NOSYNC));
-    dict_set_bool(dct, "map_async", flags & MDB_MAPASYNC);
-    dict_set_bool(dct, "readahead", !(flags & MDB_NORDAHEAD));
-    dict_set_bool(dct, "writemap", flags & MDB_WRITEMAP);
-    dict_set_bool(dct, "meminit", !(flags & MDB_NOMEMINIT));
-    dict_set_bool(dct, "lock", !(flags & MDB_NOLOCK));
+    if(dict_set_bool(dct, "subdir", !(flags & MDB_NOSUBDIR)) ||
+       dict_set_bool(dct, "readonly", flags & MDB_RDONLY) ||
+       dict_set_bool(dct, "metasync", !(flags & MDB_NOMETASYNC)) ||
+       dict_set_bool(dct, "sync", !(flags & MDB_NOSYNC)) ||
+       dict_set_bool(dct, "map_async", flags & MDB_MAPASYNC) ||
+       dict_set_bool(dct, "readahead", !(flags & MDB_NORDAHEAD)) ||
+       dict_set_bool(dct, "writemap", flags & MDB_WRITEMAP) ||
+       dict_set_bool(dct, "meminit", !(flags & MDB_NOMEMINIT)) ||
+       dict_set_bool(dct, "lock", !(flags & MDB_NOLOCK))) {
+        Py_DECREF(dct);
+        return NULL;
+    }
     return dct;
 }
 
@@ -3503,6 +3509,12 @@ cursor_get_multi(PyObject *self_, PyObject *args, PyObject *kwds)
                 } else {
                     /* dupfixed, MDB_GET_MULTIPLE returns batch, iterate values */
                     size_t items = self->val.mv_size / val_size;
+                    if (self->val.mv_size % val_size) {
+                        PyErr_SetString(PyExc_ValueError,
+                            "dupfixed_bytes does not match the database's "
+                            "value size");
+                        goto failkey;
+                    }
                     if (first) {
                         key_size = (size_t) self->key.mv_size;
                         /* key_size is from a (possibly adversarial) on-disk

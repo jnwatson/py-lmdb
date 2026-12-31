@@ -12,6 +12,20 @@ Bug fixes
 - CFFI: ``Cursor.getmulti(..., keyfixed=True)`` raised ``TypeError`` in a
   ``buffers=True`` transaction.
 
+- ``Environment.flags()`` and ``_Database.flags()`` raised ``SystemError``
+  instead of ``MemoryError`` when an allocation failed while building the
+  result.
+
+- ``Cursor.getmulti()`` now raises ``ValueError`` when ``dupfixed_bytes``
+  does not evenly divide the values LMDB returns.  Previously the C extension
+  silently dropped the leftover bytes and CFFI returned a short final value.
+  Code that passed a wrong ``dupfixed_bytes`` and relied on that will now
+  get an error.
+
+- CFFI: in a ``buffers=True`` transaction, ``Cursor.getmulti()`` with
+  ``dupfixed_bytes`` returned values as ``bytes``; they are now buffers, as
+  in the C extension.
+
 
 2026-10-19 3.0.1
 ################

@@ -130,6 +130,27 @@ class GetMultiTestDupsortDupfixedKeyfixed(GetMultiTestBase):
         self.assertEqual(got, expected)
 
 
+class GetMultiDupfixedChecks(GetMultiTestBase):
+
+    dupsort = True
+    dupfixed = True
+
+    def test_wrong_dupfixed_bytes_raises(self):
+        for keyfixed in (False, True):
+            self.assertRaises(
+                ValueError, self.c.getmulti, KEYSFIXED,
+                dupdata=True, dupfixed_bytes=3, keyfixed=keyfixed)
+
+    def test_buffers_values_are_buffers(self):
+        expected = self.c.getmulti(KEYSFIXED, dupdata=True, dupfixed_bytes=1)
+        self.txn.commit()
+        with self.env.begin(db=self.db, buffers=True) as txn:
+            got = txn.cursor().getmulti(
+                KEYSFIXED, dupdata=True, dupfixed_bytes=1)
+            self.assertFalse(any(isinstance(v, bytes) for _, v in got))
+            self.assertEqual([(bytes(k), bytes(v)) for k, v in got], expected)
+
+
 class GetMultiKeyfixedMixedKeySizes(unittest.TestCase):
     """keyfixed=True packs a structured array assuming every key is the width
     of the first; keys of differing size must be rejected rather than silently
