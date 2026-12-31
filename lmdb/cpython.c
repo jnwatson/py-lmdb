@@ -392,7 +392,7 @@ struct CursorObject {
 };
 
 
-typedef PyObject *(*IterValFunc)(CursorObject *);
+typedef PyObject *(*IterValFunc)(PyObject *, PyObject *);
 
 /** lmdb.Iterator
  *
@@ -1724,8 +1724,9 @@ txn_db_from_name(EnvObject *env, const char *name,
 }
 
 static int
-db_clear(DbObject *self)
+db_clear(PyObject *self_)
 {
+    DbObject *self = (DbObject *)self_;
     if(self->env) {
         UNLINK_CHILD(self->env, self)
         self->env = NULL;
@@ -1738,8 +1739,9 @@ db_clear(DbObject *self)
  * _Database.flags()
  */
 static PyObject *
-db_flags(DbObject *self, PyObject *args, PyObject *kwds)
+db_flags(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    DbObject *self = (DbObject *)self_;
     PyObject *dct;
     unsigned int f;
 
@@ -1766,14 +1768,14 @@ db_flags(DbObject *self, PyObject *args, PyObject *kwds)
  * _Database.__del__()
  */
 static void
-db_dealloc(DbObject *self)
+db_dealloc(PyObject *self)
 {
     db_clear(self);
     PyObject_Del(self);
 }
 
 static struct PyMethodDef db_methods[] = {
-    {"flags", (PyCFunction)db_flags, METH_VARARGS|METH_KEYWORDS},
+    {"flags", (PyCFunction)(void (*)(void))db_flags, METH_VARARGS|METH_KEYWORDS},
     {0, 0, 0, 0}
 };
 
@@ -1782,7 +1784,7 @@ static PyTypeObject PyDatabase_Type = {
     "_Database",                /*tp_name*/
     sizeof(DbObject),           /*tp_basicsize*/
     0,                          /*tp_itemsize*/
-    (destructor)db_dealloc,     /*tp_dealloc*/
+    db_dealloc,                 /*tp_dealloc*/
     0,                          /*tp_print*/
     0,                          /*tp_getattr*/
     0,                          /*tp_setattr*/
@@ -1800,7 +1802,7 @@ static PyTypeObject PyDatabase_Type = {
     Py_TPFLAGS_DEFAULT,         /*tp_flags*/
     0,                          /*tp_doc*/
     0,                          /*tp_traverse*/
-    (inquiry)db_clear,          /*tp_clear*/
+    db_clear,                   /*tp_clear*/
     0,                          /*tp_richcompare*/
     0,                          /*tp_weaklistoffset*/
     0,                          /*tp_iter*/
@@ -1814,14 +1816,12 @@ static PyTypeObject PyDatabase_Type = {
 /* ----------- */
 
 static void
-trans_dealloc(TransObject *self);
-
-static void
 txn_abort(const MdbApi *V, MDB_txn *txn);
 
 static int
-env_clear(EnvObject *self)
+env_clear(PyObject *self_)
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     MDB_txn * txn;
     unsigned long me = (unsigned long) PyThread_get_thread_ident();
@@ -1922,8 +1922,9 @@ env_clear(EnvObject *self)
  * Environment.__del__()
  */
 static void
-env_dealloc(EnvObject *self)
+env_dealloc(PyObject *self_)
 {
+    EnvObject *self = (EnvObject *)self_;
     if(self->weaklist != NULL) {
         MDEBUG("Clearing weaklist..")
         PyObject_ClearWeakRefs((PyObject *) self);
@@ -1935,7 +1936,7 @@ env_dealloc(EnvObject *self)
      * env_dealloc.  Setting refcount to 1 ensures the DECREF in
      * env_clear drops it to 1, not 0. */
     Py_SET_REFCNT((PyObject *)self, 1);
-    env_clear(self);
+    env_clear(self_);
     if(self->ops_sync_ready) {
         self->ops_sync_ready = 0;
 #ifdef _WIN32
@@ -1953,7 +1954,7 @@ env_dealloc(EnvObject *self)
  * Environment.close()
  */
 static PyObject *
-env_close(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_close(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
     env_clear(self);
     Py_RETURN_NONE;
@@ -2299,8 +2300,9 @@ fail:
  * Environment.begin()
  */
 static PyObject *
-env_begin(EnvObject *self, PyObject *args, PyObject *kwds)
+env_begin(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    EnvObject *self = (EnvObject *)self_;
     struct env_begin {
         DbObject *db;
         TransObject *parent;
@@ -2326,8 +2328,9 @@ env_begin(EnvObject *self, PyObject *args, PyObject *kwds)
  * Environment.copy()
  */
 static PyObject *
-env_copy(EnvObject *self, PyObject *args, PyObject *kwds)
+env_copy(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     struct env_copy {
         PyObject *path;
@@ -2400,8 +2403,9 @@ env_copy(EnvObject *self, PyObject *args, PyObject *kwds)
  * Environment.copyfd(fd)
  */
 static PyObject *
-env_copyfd(EnvObject *self, PyObject *args, PyObject *kwds)
+env_copyfd(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     struct env_copyfd {
         int fd;
@@ -2483,8 +2487,9 @@ env_copyfd(EnvObject *self, PyObject *args, PyObject *kwds)
  * Environment.info() -> dict
  */
 static PyObject *
-env_info(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_info(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     static const struct dict_field fields[] = {
         {TYPE_ADDR, "map_addr",    offsetof(MDB_envinfo, me_mapaddr)},
@@ -2514,8 +2519,9 @@ env_info(EnvObject *self, PyObject *Py_UNUSED(ignored))
  * Environment.flags() -> dict
  */
 static PyObject *
-env_flags(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_flags(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     PyObject *dct;
     unsigned int flags;
@@ -2549,8 +2555,9 @@ env_flags(EnvObject *self, PyObject *Py_UNUSED(ignored))
  * Environment.lib_version() -> tuple
  */
 static PyObject *
-env_lib_version(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_lib_version(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     return Py_BuildValue("iii", V->major, V->minor, V->patch);
 }
@@ -2559,8 +2566,9 @@ env_lib_version(EnvObject *self, PyObject *Py_UNUSED(ignored))
  * Environment.max_key_size() -> int
  */
 static PyObject *
-env_max_key_size(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_max_key_size(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     int key_size;
     if(! self->valid) {
@@ -2574,8 +2582,9 @@ env_max_key_size(EnvObject *self, PyObject *Py_UNUSED(ignored))
  * Environment.max_key_size() -> int
  */
 static PyObject *
-env_max_readers(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_max_readers(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     unsigned int readers;
     int rc;
@@ -2593,8 +2602,9 @@ env_max_readers(EnvObject *self, PyObject *Py_UNUSED(ignored))
  * Environment.open_db() -> handle
  */
 static PyObject *
-env_open_db(EnvObject *self, PyObject *args, PyObject *kwds)
+env_open_db(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    EnvObject *self = (EnvObject *)self_;
     struct env_open_db {
         const char *key;
         TransObject *txn;
@@ -2663,8 +2673,9 @@ env_open_db(EnvObject *self, PyObject *args, PyObject *kwds)
  * Environment.dbs() -> list of bytes
  */
 static PyObject *
-env_dbs(EnvObject *self, PyObject *args, PyObject *kwds)
+env_dbs(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     struct env_dbs {
         TransObject *txn;
@@ -2800,8 +2811,9 @@ env_dbs(EnvObject *self, PyObject *args, PyObject *kwds)
  * Environment.path() -> Unicode
  */
 static PyObject *
-env_path(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_path(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     const char *path;
     int rc;
@@ -2830,8 +2842,9 @@ static const struct dict_field mdb_stat_fields[] = {
  * Environment.stat() -> dict
  */
 static PyObject *
-env_stat(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_stat(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     MDB_stat st;
     int rc;
@@ -2874,8 +2887,9 @@ static int env_readers_callback(const char *msg, void *str_)
  * Environment.readers() -> string
  */
 static PyObject *
-env_readers(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_readers(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     PyObject *str;
     if(! self->valid) {
@@ -2896,8 +2910,9 @@ env_readers(EnvObject *self, PyObject *Py_UNUSED(ignored))
  * Environment.reader_check() -> int
  */
 static PyObject *
-env_reader_check(EnvObject *self, PyObject *Py_UNUSED(ignored))
+env_reader_check(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     int rc;
     int dead;
@@ -2916,8 +2931,9 @@ env_reader_check(EnvObject *self, PyObject *Py_UNUSED(ignored))
  * Environment.set_mapsize(size) -> None
  */
 static PyObject *
-env_reader_set_mapsize(EnvObject *self, PyObject *args, PyObject *kwargs)
+env_reader_set_mapsize(PyObject *self_, PyObject *args, PyObject *kwargs)
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     struct env_set_mapsize {
         size_t map_size;
@@ -3047,8 +3063,9 @@ env_reader_set_mapsize(EnvObject *self, PyObject *args, PyObject *kwargs)
  * Environment.sync()
  */
 static PyObject *
-env_sync(EnvObject *self, PyObject *args, PyObject *kwds)
+env_sync(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    EnvObject *self = (EnvObject *)self_;
     const MdbApi *V = self->libv;
     struct env_sync {
         int force;
@@ -3074,42 +3091,42 @@ env_sync(EnvObject *self, PyObject *args, PyObject *kwds)
 /**
  * Environment.__enter__()
  */
-static PyObject *env_enter(EnvObject *self, PyObject *Py_UNUSED(ignored))
+static PyObject *env_enter(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
     Py_INCREF(self);
-    return (PyObject *)self;
+    return self;
 }
 
 /**
  * Environment.__exit__()
  */
-static PyObject *env_exit(EnvObject *self, PyObject *args)
+static PyObject *env_exit(PyObject *self, PyObject *args)
 {
     env_clear(self);
     Py_RETURN_NONE;
 }
 
 static struct PyMethodDef env_methods[] = {
-    {"__enter__", (PyCFunction)env_enter, METH_NOARGS},
-    {"__exit__", (PyCFunction)env_exit, METH_VARARGS},
-    {"begin", (PyCFunction)env_begin, METH_VARARGS|METH_KEYWORDS},
-    {"close", (PyCFunction)env_close, METH_NOARGS},
-    {"copy", (PyCFunction)env_copy, METH_VARARGS|METH_KEYWORDS},
-    {"dbs", (PyCFunction)env_dbs, METH_VARARGS|METH_KEYWORDS},
-    {"copyfd", (PyCFunction)env_copyfd, METH_VARARGS|METH_KEYWORDS},
-    {"info", (PyCFunction)env_info, METH_NOARGS},
-    {"flags", (PyCFunction)env_flags, METH_NOARGS},
-    {"lib_version", (PyCFunction)env_lib_version, METH_NOARGS},
-    {"max_key_size", (PyCFunction)env_max_key_size, METH_NOARGS},
-    {"max_readers", (PyCFunction)env_max_readers, METH_NOARGS},
-    {"open_db", (PyCFunction)env_open_db, METH_VARARGS|METH_KEYWORDS},
-    {"path", (PyCFunction)env_path, METH_NOARGS},
-    {"stat", (PyCFunction)env_stat, METH_NOARGS},
-    {"readers", (PyCFunction)env_readers, METH_NOARGS},
-    {"reader_check", (PyCFunction)env_reader_check, METH_NOARGS},
-    {"set_mapsize", (PyCFunction)env_reader_set_mapsize,
+    {"__enter__", env_enter, METH_NOARGS},
+    {"__exit__", env_exit, METH_VARARGS},
+    {"begin", (PyCFunction)(void (*)(void))env_begin, METH_VARARGS|METH_KEYWORDS},
+    {"close", env_close, METH_NOARGS},
+    {"copy", (PyCFunction)(void (*)(void))env_copy, METH_VARARGS|METH_KEYWORDS},
+    {"dbs", (PyCFunction)(void (*)(void))env_dbs, METH_VARARGS|METH_KEYWORDS},
+    {"copyfd", (PyCFunction)(void (*)(void))env_copyfd, METH_VARARGS|METH_KEYWORDS},
+    {"info", env_info, METH_NOARGS},
+    {"flags", env_flags, METH_NOARGS},
+    {"lib_version", env_lib_version, METH_NOARGS},
+    {"max_key_size", env_max_key_size, METH_NOARGS},
+    {"max_readers", env_max_readers, METH_NOARGS},
+    {"open_db", (PyCFunction)(void (*)(void))env_open_db, METH_VARARGS|METH_KEYWORDS},
+    {"path", env_path, METH_NOARGS},
+    {"stat", env_stat, METH_NOARGS},
+    {"readers", env_readers, METH_NOARGS},
+    {"reader_check", env_reader_check, METH_NOARGS},
+    {"set_mapsize", (PyCFunction)(void (*)(void))env_reader_set_mapsize,
      METH_VARARGS|METH_KEYWORDS},
-    {"sync", (PyCFunction)env_sync, METH_VARARGS|METH_KEYWORDS},
+    {"sync", (PyCFunction)(void (*)(void))env_sync, METH_VARARGS|METH_KEYWORDS},
     {NULL, NULL}
 };
 
@@ -3118,7 +3135,7 @@ static PyTypeObject PyEnvironment_Type = {
     "Environment",              /*tp_name*/
     sizeof(EnvObject),          /*tp_basicsize*/
     0,                          /*tp_itemsize*/
-    (destructor) env_dealloc,   /*tp_dealloc*/
+    env_dealloc,                /*tp_dealloc*/
     0,                          /*tp_print*/
     0,                          /*tp_getattr*/
     0,                          /*tp_setattr*/
@@ -3136,7 +3153,7 @@ static PyTypeObject PyEnvironment_Type = {
     Py_TPFLAGS_DEFAULT,         /*tp_flags*/
     0,                          /*tp_doc*/
     0,                          /*tp_traverse*/
-    (inquiry) env_clear,        /*tp_clear*/
+    env_clear,                  /*tp_clear*/
     0,                          /*tp_richcompare*/
     offsetof(EnvObject, weaklist), /*tp_weaklistoffset*/
     0,                          /*tp_iter*/
@@ -3160,8 +3177,9 @@ static PyTypeObject PyEnvironment_Type = {
 /* ------- */
 
 static int
-cursor_clear(CursorObject *self)
+cursor_clear(PyObject *self_)
 {
+    CursorObject *self = (CursorObject *)self_;
     const MdbApi *V = self->libv;
     if(self->curs) {
         MDB_cursor *curs = self->curs;
@@ -3182,7 +3200,7 @@ cursor_clear(CursorObject *self)
  * Cursor.__del__()
  */
 static void
-cursor_dealloc(CursorObject *self)
+cursor_dealloc(PyObject *self)
 {
     DEBUG("destroying cursor")
     cursor_clear(self);
@@ -3220,8 +3238,9 @@ cursor_new(PyTypeObject *type, PyObject *args, PyObject *kwds)
  * Cursor.count() -> long
  */
 static PyObject *
-cursor_count(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_count(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    CursorObject *self = (CursorObject *)self_;
     const MdbApi *V = self->libv;
     size_t count;
     int rc;
@@ -3291,8 +3310,9 @@ _cursor_get(CursorObject *self, enum MDB_cursor_op op)
  * Cursor.delete(dupdata=False) -> bool
  */
 static PyObject *
-cursor_delete(CursorObject *self, PyObject *args, PyObject *kwds)
+cursor_delete(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    CursorObject *self = (CursorObject *)self_;
     const MdbApi *V = self->libv;
     struct cursor_delete {
         int dupdata;
@@ -3330,29 +3350,30 @@ cursor_delete(CursorObject *self, PyObject *args, PyObject *kwds)
  * Cursor.first() -> bool
  */
 static PyObject *
-cursor_first(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_first(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_FIRST);
+    return _cursor_get((CursorObject *)self, MDB_FIRST);
 }
 
 /**
  * Cursor.first_dup() -> bool
  */
 static PyObject *
-cursor_first_dup(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_first_dup(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_FIRST_DUP);
+    return _cursor_get((CursorObject *)self, MDB_FIRST_DUP);
 }
 
 static PyObject *
-cursor_value(CursorObject *self, PyObject *Py_UNUSED(ignored));
+cursor_value(PyObject *self_, PyObject *Py_UNUSED(ignored));
 
 /**
  * Cursor.getmulti() -> Iterable of (key, value)
  */
 static PyObject *
-cursor_get_multi(CursorObject *self, PyObject *args, PyObject *kwds)
+cursor_get_multi(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    CursorObject *self = (CursorObject *)self_;
     struct cursor_get {
         PyObject *keys;
         int dupdata;
@@ -3639,8 +3660,9 @@ fail:
  * Cursor.get() -> result
  */
 static PyObject *
-cursor_get(CursorObject *self, PyObject *args, PyObject *kwds)
+cursor_get(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    CursorObject *self = (CursorObject *)self_;
     struct cursor_get {
         MDB_val key;
         PyObject *default_;
@@ -3673,7 +3695,7 @@ cursor_get(CursorObject *self, PyObject *args, PyObject *kwds)
         Py_INCREF(arg.default_);
         return arg.default_;
     }
-    return cursor_value(self, NULL);
+    return cursor_value(self_, NULL);
 
 out:
     bufviewlist_release(&bvl);
@@ -3684,8 +3706,9 @@ out:
  * Cursor.item() -> (key, value)
  */
 static PyObject *
-cursor_item(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_item(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    CursorObject *self = (CursorObject *)self_;
     int as_buffer;
     PyObject *key;
     PyObject *val;
@@ -3721,8 +3744,9 @@ cursor_item(CursorObject *self, PyObject *Py_UNUSED(ignored))
  * Cursor.key() -> result
  */
 static PyObject *
-cursor_key(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_key(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    CursorObject *self = (CursorObject *)self_;
     if(! self->valid) {
         return err_invalid();
     }
@@ -3738,80 +3762,81 @@ cursor_key(CursorObject *self, PyObject *Py_UNUSED(ignored))
  * Cursor.last() -> bool
  */
 static PyObject *
-cursor_last(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_last(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_LAST);
+    return _cursor_get((CursorObject *)self, MDB_LAST);
 }
 
 /**
  * Cursor.last_dup() -> bool
  */
 static PyObject *
-cursor_last_dup(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_last_dup(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_LAST_DUP);
+    return _cursor_get((CursorObject *)self, MDB_LAST_DUP);
 }
 
 /**
  * Cursor.next() -> bool
  */
 static PyObject *
-cursor_next(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_next(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_NEXT);
+    return _cursor_get((CursorObject *)self, MDB_NEXT);
 }
 
 /**
  * Cursor.next_dup() -> bool
  */
 static PyObject *
-cursor_next_dup(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_next_dup(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_NEXT_DUP);
+    return _cursor_get((CursorObject *)self, MDB_NEXT_DUP);
 }
 
 /**
  * Cursor.next_nodup() -> bool
  */
 static PyObject *
-cursor_next_nodup(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_next_nodup(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_NEXT_NODUP);
+    return _cursor_get((CursorObject *)self, MDB_NEXT_NODUP);
 }
 
 /**
  * Cursor.prev() -> bool
  */
 static PyObject *
-cursor_prev(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_prev(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_PREV);
+    return _cursor_get((CursorObject *)self, MDB_PREV);
 }
 
 /**
  * Cursor.prev_dup() -> bool
  */
 static PyObject *
-cursor_prev_dup(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_prev_dup(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_PREV_DUP);
+    return _cursor_get((CursorObject *)self, MDB_PREV_DUP);
 }
 
 /**
  * Cursor.prev_nodup() -> bool
  */
 static PyObject *
-cursor_prev_nodup(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_prev_nodup(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
-    return _cursor_get(self, MDB_PREV_NODUP);
+    return _cursor_get((CursorObject *)self, MDB_PREV_NODUP);
 }
 
 /**
  * Cursor.putmulti(iter|dict) -> (consumed, added)
  */
 static PyObject *
-cursor_put_multi(CursorObject *self, PyObject *args, PyObject *kwds)
+cursor_put_multi(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    CursorObject *self = (CursorObject *)self_;
     const MdbApi *V = self->libv;
     struct cursor_put {
         PyObject *items;
@@ -3910,8 +3935,9 @@ cursor_put_multi(CursorObject *self, PyObject *args, PyObject *kwds)
  * Cursor.put() -> bool
  */
 static PyObject *
-cursor_put(CursorObject *self, PyObject *args, PyObject *kwds)
+cursor_put(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    CursorObject *self = (CursorObject *)self_;
     const MdbApi *V = self->libv;
     struct cursor_put {
         MDB_val key;
@@ -4023,8 +4049,9 @@ do_cursor_replace(CursorObject *self, MDB_val *key, MDB_val *val)
  * Cursor.replace() -> None|result
  */
 static PyObject *
-cursor_replace(CursorObject *self, PyObject *args, PyObject *kwds)
+cursor_replace(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    CursorObject *self = (CursorObject *)self_;
     struct cursor_replace {
         MDB_val key;
         MDB_val val;
@@ -4053,8 +4080,9 @@ cursor_replace(CursorObject *self, PyObject *args, PyObject *kwds)
  * Cursor.pop() -> None|result
  */
 static PyObject *
-cursor_pop(CursorObject *self, PyObject *args, PyObject *kwds)
+cursor_pop(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    CursorObject *self = (CursorObject *)self_;
     const MdbApi *V = self->libv;
     struct cursor_pop {
         MDB_val key;
@@ -4103,8 +4131,9 @@ out:
  * Cursor.set_key(key) -> bool
  */
 static PyObject *
-cursor_set_key(CursorObject *self, PyObject *arg)
+cursor_set_key(PyObject *self_, PyObject *arg)
 {
+    CursorObject *self = (CursorObject *)self_;
     BufViewList bvl;
     PyObject *ret;
 
@@ -4125,8 +4154,9 @@ cursor_set_key(CursorObject *self, PyObject *arg)
  * Cursor.set_key_dup(key, value) -> bool
  */
 static PyObject *
-cursor_set_key_dup(CursorObject *self, PyObject *args, PyObject *kwds)
+cursor_set_key_dup(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    CursorObject *self = (CursorObject *)self_;
     struct cursor_set_key_dup {
         MDB_val key;
         MDB_val value;
@@ -4156,8 +4186,9 @@ cursor_set_key_dup(CursorObject *self, PyObject *args, PyObject *kwds)
  * Cursor.set_range(key) -> bool
  */
 static PyObject *
-cursor_set_range(CursorObject *self, PyObject *arg)
+cursor_set_range(PyObject *self_, PyObject *arg)
 {
+    CursorObject *self = (CursorObject *)self_;
     BufViewList bvl;
     PyObject *ret;
 
@@ -4182,8 +4213,9 @@ cursor_set_range(CursorObject *self, PyObject *arg)
  * Cursor.set_range_dup(key, value) -> bool
  */
 static PyObject *
-cursor_set_range_dup(CursorObject *self, PyObject *args, PyObject *kwds)
+cursor_set_range_dup(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    CursorObject *self = (CursorObject *)self_;
     BufViewList bvl;
     PyObject *ret;
     struct cursor_set_range_dup {
@@ -4225,8 +4257,9 @@ cursor_set_range_dup(CursorObject *self, PyObject *args, PyObject *kwds)
  * Cursor.value() -> result
  */
 static PyObject *
-cursor_value(CursorObject *self, PyObject *Py_UNUSED(ignored))
+cursor_value(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    CursorObject *self = (CursorObject *)self_;
     if(! self->valid) {
         return err_invalid();
     }
@@ -4272,7 +4305,7 @@ iter_from_args(CursorObject *self, PyObject *args, PyObject *kwds,
         {"keys", ARG_BOOL, OFFSET(iter_from_args, keys)},
         {"values", ARG_BOOL, OFFSET(iter_from_args, values)}
     };
-    void *val_func;
+    IterValFunc val_func;
 
     static PyObject *cache = NULL;
     if(parse_args(self->valid, SPECSIZE(), argspec, &cache, args, kwds, &arg, NULL)) {
@@ -4296,71 +4329,72 @@ iter_from_args(CursorObject *self, PyObject *args, PyObject *kwds,
 }
 
 static PyObject *
-cursor_iter(CursorObject *self)
+cursor_iter(PyObject *self)
 {
-    return iter_from_args(self, NULL, NULL, MDB_FIRST, MDB_NEXT, 1, 1);
+    return iter_from_args((CursorObject *)self, NULL, NULL, MDB_FIRST, MDB_NEXT, 1, 1);
 }
 
 /**
  * Cursor.iternext() -> Iterator
  */
 static PyObject *
-cursor_iternext(CursorObject *self, PyObject *args, PyObject *kwargs)
+cursor_iternext(PyObject *self, PyObject *args, PyObject *kwargs)
 {
-    return iter_from_args(self, args, kwargs, MDB_FIRST, MDB_NEXT, 1, 1);
+    return iter_from_args((CursorObject *)self, args, kwargs, MDB_FIRST, MDB_NEXT, 1, 1);
 }
 
 /**
  * Cursor.iternext_dup() -> Iterator
  */
 static PyObject *
-cursor_iternext_dup(CursorObject *self, PyObject *args, PyObject *kwargs)
+cursor_iternext_dup(PyObject *self, PyObject *args, PyObject *kwargs)
 {
-    return iter_from_args(self, args, kwargs, -1, MDB_NEXT_DUP, 0, 1);
+    return iter_from_args((CursorObject *)self, args, kwargs, -1, MDB_NEXT_DUP, 0, 1);
 }
 
 /**
  * Cursor.iternext_nodup() -> Iterator
  */
 static PyObject *
-cursor_iternext_nodup(CursorObject *self, PyObject *args, PyObject *kwargs)
+cursor_iternext_nodup(PyObject *self, PyObject *args, PyObject *kwargs)
 {
-    return iter_from_args(self, args, kwargs, MDB_FIRST, MDB_NEXT_NODUP, 1, 0);
+    return iter_from_args((CursorObject *)self, args, kwargs, MDB_FIRST, MDB_NEXT_NODUP, 1, 0);
 }
 
 /**
  * Cursor.iterprev() -> Iterator
  */
 static PyObject *
-cursor_iterprev(CursorObject *self, PyObject *args, PyObject *kwargs)
+cursor_iterprev(PyObject *self, PyObject *args, PyObject *kwargs)
 {
-    return iter_from_args(self, args, kwargs, MDB_LAST, MDB_PREV, 1, 1);
+    return iter_from_args((CursorObject *)self, args, kwargs, MDB_LAST, MDB_PREV, 1, 1);
 }
 
 /**
  * Cursor.iterprev_dup() -> Iterator
  */
 static PyObject *
-cursor_iterprev_dup(CursorObject *self, PyObject *args, PyObject *kwargs)
+cursor_iterprev_dup(PyObject *self, PyObject *args, PyObject *kwargs)
 {
-    return iter_from_args(self, args, kwargs, -1, MDB_PREV_DUP, 0, 1);
+    return iter_from_args((CursorObject *)self, args, kwargs, -1, MDB_PREV_DUP, 0, 1);
 }
 
 /**
  * Cursor.iterprev_nodup() -> Iterator
  */
 static PyObject *
-cursor_iterprev_nodup(CursorObject *self, PyObject *args, PyObject *kwargs)
+cursor_iterprev_nodup(PyObject *self, PyObject *args, PyObject *kwargs)
 {
-    return iter_from_args(self, args, kwargs, MDB_LAST, MDB_PREV_NODUP, 1, 0);
+    return iter_from_args((CursorObject *)self, args, kwargs, MDB_LAST, MDB_PREV_NODUP, 1, 0);
 }
 
 /**
  * Cursor._iter_from() -> Iterator
  */
 static PyObject *
-cursor_iter_from(CursorObject *self, PyObject *args)
+cursor_iter_from(PyObject *self_, PyObject *args)
 {
+    CursorObject *self = (CursorObject *)self_;
     struct cursor_iter_from {
         MDB_val key;
         int reverse;
@@ -4404,22 +4438,22 @@ cursor_iter_from(CursorObject *self, PyObject *args)
     }
 
     DEBUG("positioned? %d", self->positioned)
-    return new_iterator(self, (void *)cursor_item, op);
+    return new_iterator(self, cursor_item, op);
 }
 
 /**
  * Cursor.__enter__()
  */
-static PyObject *cursor_enter(CursorObject *self, PyObject *Py_UNUSED(ignored))
+static PyObject *cursor_enter(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
     Py_INCREF(self);
-    return (PyObject *)self;
+    return self;
 }
 
 /**
  * Cursor.__exit__()
  */
-static PyObject *cursor_exit(CursorObject *self, PyObject *args)
+static PyObject *cursor_exit(PyObject *self, PyObject *args)
 {
     cursor_clear(self);
     Py_RETURN_NONE;
@@ -4428,48 +4462,48 @@ static PyObject *cursor_exit(CursorObject *self, PyObject *args)
 /**
  * Cursor.close()
  */
-static PyObject *cursor_close(CursorObject *self, PyObject *Py_UNUSED(ignored))
+static PyObject *cursor_close(PyObject *self, PyObject *Py_UNUSED(ignored))
 {
     cursor_clear(self);
     Py_RETURN_NONE;
 }
 
 static struct PyMethodDef cursor_methods[] = {
-    {"__enter__", (PyCFunction)cursor_enter, METH_NOARGS},
-    {"__exit__", (PyCFunction)cursor_exit, METH_VARARGS},
-    {"close", (PyCFunction)cursor_close, METH_NOARGS},
-    {"count", (PyCFunction)cursor_count, METH_NOARGS},
-    {"delete", (PyCFunction)cursor_delete, METH_VARARGS|METH_KEYWORDS},
-    {"first", (PyCFunction)cursor_first, METH_NOARGS},
-    {"first_dup", (PyCFunction)cursor_first_dup, METH_NOARGS},
-    {"get", (PyCFunction)cursor_get, METH_VARARGS|METH_KEYWORDS},
-    {"getmulti", (PyCFunction)cursor_get_multi, METH_VARARGS|METH_KEYWORDS},
-    {"item", (PyCFunction)cursor_item, METH_NOARGS},
-    {"iternext", (PyCFunction)cursor_iternext, METH_VARARGS|METH_KEYWORDS},
-    {"iternext_dup", (PyCFunction)cursor_iternext_dup, METH_VARARGS|METH_KEYWORDS},
-    {"iternext_nodup", (PyCFunction)cursor_iternext_nodup, METH_VARARGS|METH_KEYWORDS},
-    {"iterprev", (PyCFunction)cursor_iterprev, METH_VARARGS|METH_KEYWORDS},
-    {"iterprev_dup", (PyCFunction)cursor_iterprev_dup, METH_VARARGS|METH_KEYWORDS},
-    {"iterprev_nodup", (PyCFunction)cursor_iterprev_nodup, METH_VARARGS|METH_KEYWORDS},
-    {"key", (PyCFunction)cursor_key, METH_NOARGS},
-    {"last", (PyCFunction)cursor_last, METH_NOARGS},
-    {"last_dup", (PyCFunction)cursor_last_dup, METH_NOARGS},
-    {"next", (PyCFunction)cursor_next, METH_NOARGS},
-    {"next_dup", (PyCFunction)cursor_next_dup, METH_NOARGS},
-    {"next_nodup", (PyCFunction)cursor_next_nodup, METH_NOARGS},
-    {"prev", (PyCFunction)cursor_prev, METH_NOARGS},
-    {"prev_dup", (PyCFunction)cursor_prev_dup, METH_NOARGS},
-    {"prev_nodup", (PyCFunction)cursor_prev_nodup, METH_NOARGS},
-    {"put", (PyCFunction)cursor_put, METH_VARARGS|METH_KEYWORDS},
-    {"putmulti", (PyCFunction)cursor_put_multi, METH_VARARGS|METH_KEYWORDS},
-    {"replace", (PyCFunction)cursor_replace, METH_VARARGS|METH_KEYWORDS},
-    {"pop", (PyCFunction)cursor_pop, METH_VARARGS|METH_KEYWORDS},
-    {"set_key", (PyCFunction)cursor_set_key, METH_O},
-    {"set_key_dup", (PyCFunction)cursor_set_key_dup, METH_VARARGS|METH_KEYWORDS},
-    {"set_range", (PyCFunction)cursor_set_range, METH_O},
-    {"set_range_dup", (PyCFunction)cursor_set_range_dup, METH_VARARGS|METH_KEYWORDS},
-    {"value", (PyCFunction)cursor_value, METH_NOARGS},
-    {"_iter_from", (PyCFunction)cursor_iter_from, METH_VARARGS},
+    {"__enter__", cursor_enter, METH_NOARGS},
+    {"__exit__", cursor_exit, METH_VARARGS},
+    {"close", cursor_close, METH_NOARGS},
+    {"count", cursor_count, METH_NOARGS},
+    {"delete", (PyCFunction)(void (*)(void))cursor_delete, METH_VARARGS|METH_KEYWORDS},
+    {"first", cursor_first, METH_NOARGS},
+    {"first_dup", cursor_first_dup, METH_NOARGS},
+    {"get", (PyCFunction)(void (*)(void))cursor_get, METH_VARARGS|METH_KEYWORDS},
+    {"getmulti", (PyCFunction)(void (*)(void))cursor_get_multi, METH_VARARGS|METH_KEYWORDS},
+    {"item", cursor_item, METH_NOARGS},
+    {"iternext", (PyCFunction)(void (*)(void))cursor_iternext, METH_VARARGS|METH_KEYWORDS},
+    {"iternext_dup", (PyCFunction)(void (*)(void))cursor_iternext_dup, METH_VARARGS|METH_KEYWORDS},
+    {"iternext_nodup", (PyCFunction)(void (*)(void))cursor_iternext_nodup, METH_VARARGS|METH_KEYWORDS},
+    {"iterprev", (PyCFunction)(void (*)(void))cursor_iterprev, METH_VARARGS|METH_KEYWORDS},
+    {"iterprev_dup", (PyCFunction)(void (*)(void))cursor_iterprev_dup, METH_VARARGS|METH_KEYWORDS},
+    {"iterprev_nodup", (PyCFunction)(void (*)(void))cursor_iterprev_nodup, METH_VARARGS|METH_KEYWORDS},
+    {"key", cursor_key, METH_NOARGS},
+    {"last", cursor_last, METH_NOARGS},
+    {"last_dup", cursor_last_dup, METH_NOARGS},
+    {"next", cursor_next, METH_NOARGS},
+    {"next_dup", cursor_next_dup, METH_NOARGS},
+    {"next_nodup", cursor_next_nodup, METH_NOARGS},
+    {"prev", cursor_prev, METH_NOARGS},
+    {"prev_dup", cursor_prev_dup, METH_NOARGS},
+    {"prev_nodup", cursor_prev_nodup, METH_NOARGS},
+    {"put", (PyCFunction)(void (*)(void))cursor_put, METH_VARARGS|METH_KEYWORDS},
+    {"putmulti", (PyCFunction)(void (*)(void))cursor_put_multi, METH_VARARGS|METH_KEYWORDS},
+    {"replace", (PyCFunction)(void (*)(void))cursor_replace, METH_VARARGS|METH_KEYWORDS},
+    {"pop", (PyCFunction)(void (*)(void))cursor_pop, METH_VARARGS|METH_KEYWORDS},
+    {"set_key", cursor_set_key, METH_O},
+    {"set_key_dup", (PyCFunction)(void (*)(void))cursor_set_key_dup, METH_VARARGS|METH_KEYWORDS},
+    {"set_range", cursor_set_range, METH_O},
+    {"set_range_dup", (PyCFunction)(void (*)(void))cursor_set_range_dup, METH_VARARGS|METH_KEYWORDS},
+    {"value", cursor_value, METH_NOARGS},
+    {"_iter_from", cursor_iter_from, METH_VARARGS},
     {NULL, NULL}
 };
 
@@ -4478,7 +4512,7 @@ static PyTypeObject PyCursor_Type = {
     "Cursor",                   /*tp_name*/
     sizeof(CursorObject),       /*tp_basicsize*/
     0,                          /*tp_itemsize*/
-    (destructor) cursor_dealloc,/*tp_dealloc*/
+    cursor_dealloc,             /*tp_dealloc*/
     0,                          /*tp_print*/
     0,                          /*tp_getattr*/
     0,                          /*tp_setattr*/
@@ -4496,10 +4530,10 @@ static PyTypeObject PyCursor_Type = {
     Py_TPFLAGS_DEFAULT,         /*tp_flags*/
     0,                          /*tp_doc*/
     0,                          /*tp_traverse*/
-    (inquiry) cursor_clear,     /*tp_clear*/
+    cursor_clear,               /*tp_clear*/
     0,                          /*tp_richcompare*/
     0,                          /*tp_weaklistoffset*/
-    (getiterfunc)cursor_iter,   /*tp_iter*/
+    cursor_iter,                /*tp_iter*/
     0,                          /*tp_iternext*/
     cursor_methods,             /*tp_methods*/
     0,                          /*tp_members*/
@@ -4525,8 +4559,9 @@ static PyTypeObject PyCursor_Type = {
  * Iterator.__del__()
  */
 static void
-iter_dealloc(IterObject *self)
+iter_dealloc(PyObject *self_)
 {
+    IterObject *self = (IterObject *)self_;
     DEBUG("destroying iterator")
     Py_CLEAR(self->curs);
     PyObject_Del(self);
@@ -4536,18 +4571,19 @@ iter_dealloc(IterObject *self)
  * Iterator.__iter__() -> self
  */
 static PyObject *
-iter_iter(IterObject *self)
+iter_iter(PyObject *self)
 {
     Py_INCREF(self);
-    return (PyObject *)self;
+    return self;
 }
 
 /**
  * Iterator.next() -> result
  */
 static PyObject *
-iter_next(IterObject *self)
+iter_next(PyObject *self_)
 {
+    IterObject *self = (IterObject *)self_;
     if(! self->curs->valid) {
         return err_invalid();
     }
@@ -4565,7 +4601,7 @@ iter_next(IterObject *self)
     }
 
     self->started = 1;
-    return self->val_func(self->curs);
+    return self->val_func((PyObject *)self->curs, NULL);
 }
 
 static PyTypeObject PyIterator_Type = {
@@ -4573,7 +4609,7 @@ static PyTypeObject PyIterator_Type = {
     "_Iterator",                 /*tp_name*/
     sizeof(IterObject),         /*tp_basicsize*/
     0,                          /*tp_itemsize*/
-    (destructor) iter_dealloc,  /*tp_dealloc*/
+    iter_dealloc,               /*tp_dealloc*/
     0,                          /*tp_print*/
     0,                          /*tp_getattr*/
     0,                          /*tp_setattr*/
@@ -4594,8 +4630,8 @@ static PyTypeObject PyIterator_Type = {
     0,                          /*tp_clear*/
     0,                          /*tp_richcompare*/
     0,                          /*tp_weaklistoffset*/
-    (getiterfunc)iter_iter,     /*tp_iter*/
-    (iternextfunc)iter_next,    /*tp_iternext*/
+    iter_iter,                  /*tp_iter*/
+    iter_next,                  /*tp_iternext*/
     0,                          /*tp_methods*/
     0,                          /*tp_members*/
     0,                          /*tp_getset*/
@@ -4627,8 +4663,9 @@ txn_abort(const MdbApi *V, MDB_txn *txn)
 
 
 static int
-trans_clear(TransObject *self)
+trans_clear(PyObject *self_)
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     MDEBUG("clearing trans")
     self->valid = 0;
@@ -4677,8 +4714,9 @@ trans_clear(TransObject *self)
  * Transaction.__del__()
  */
 static void
-trans_dealloc(TransObject *self)
+trans_dealloc(PyObject *self_)
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     MDB_txn * txn = self->txn;
     if(self->weaklist != NULL) {
@@ -4724,7 +4762,7 @@ trans_dealloc(TransObject *self)
             }
         }
         MDEBUG("deleting trans")
-        trans_clear(self);
+        trans_clear(self_);
     }
     else {
        MDEBUG("In forked process, not deleting trans");
@@ -4779,8 +4817,9 @@ trans_new(PyTypeObject *type, PyObject *args, PyObject *kwds)
  * Transaction.abort()
  */
 static PyObject *
-trans_abort(TransObject *self, PyObject *Py_UNUSED(ignored))
+trans_abort(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     if(self->valid) {
         self->valid = 0;  /* Prevent concurrent trans_clear (issue #180). */
@@ -4861,8 +4900,9 @@ trans_abort(TransObject *self, PyObject *Py_UNUSED(ignored))
  * Transaction.commit()
  */
 static PyObject *
-trans_commit(TransObject *self, PyObject *Py_UNUSED(ignored))
+trans_commit(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     int rc;
 
@@ -4921,8 +4961,9 @@ trans_commit(TransObject *self, PyObject *Py_UNUSED(ignored))
  * Transaction.cursor() -> Cursor
  */
 static PyObject *
-trans_cursor(TransObject *self, PyObject *args, PyObject *kwds)
+trans_cursor(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    TransObject *self = (TransObject *)self_;
     struct trans_cursor {
         DbObject *db;
     } arg = {self->db};
@@ -4942,8 +4983,9 @@ trans_cursor(TransObject *self, PyObject *args, PyObject *kwds)
  * Transaction.delete() -> bool
  */
 static PyObject *
-trans_delete(TransObject *self, PyObject *args, PyObject *kwds)
+trans_delete(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     struct trans_delete {
         MDB_val key;
@@ -5011,8 +5053,9 @@ static void invalidate_db_cursors(TransObject *trans, MDB_dbi dbi)
  * Transaction.drop(db)
  */
 static PyObject *
-trans_drop(TransObject *self, PyObject *args, PyObject *kwds)
+trans_drop(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     struct trans_drop {
         DbObject *db;
@@ -5054,8 +5097,9 @@ trans_drop(TransObject *self, PyObject *args, PyObject *kwds)
  * Transaction.get() -> result
  */
 static PyObject *
-trans_get(TransObject *self, PyObject *args, PyObject *kwds)
+trans_get(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     struct trans_get {
         MDB_val key;
@@ -5112,8 +5156,9 @@ out:
  * Transaction.put() -> bool
  */
 static PyObject *
-trans_put(TransObject *self, PyObject *args, PyObject *kwds)
+trans_put(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     struct trans_put {
         MDB_val key;
@@ -5190,8 +5235,9 @@ do_cursor_replace(CursorObject *self, MDB_val *key, MDB_val *val);
  * Transaction.replace() -> None|result
  */
 static PyObject *
-trans_replace(TransObject *self, PyObject *args, PyObject *kwds)
+trans_replace(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    TransObject *self = (TransObject *)self_;
     struct trans_replace {
         MDB_val key;
         MDB_val value;
@@ -5234,8 +5280,9 @@ _cursor_get_c(CursorObject *self, enum MDB_cursor_op op);
  * Transaction.pop() -> None|result
  */
 static PyObject *
-trans_pop(TransObject *self, PyObject *args, PyObject *kwds)
+trans_pop(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     struct trans_pop {
         MDB_val key;
@@ -5299,8 +5346,9 @@ out:
 /**
  * Transaction.__enter__()
  */
-static PyObject *trans_enter(TransObject *self, PyObject *Py_UNUSED(ignored))
+static PyObject *trans_enter(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    TransObject *self = (TransObject *)self_;
     if(! self->valid) {
         return err_invalid();
     }
@@ -5311,8 +5359,9 @@ static PyObject *trans_enter(TransObject *self, PyObject *Py_UNUSED(ignored))
 /**
  * Transaction.__exit__()
  */
-static PyObject *trans_exit(TransObject *self, PyObject *args)
+static PyObject *trans_exit(PyObject *self_, PyObject *args)
 {
+    TransObject *self = (TransObject *)self_;
     /* Already finished -- by an explicit commit()/abort() inside the block,
      * by its parent finishing, or by env.close() -- so there is nothing to
      * commit or abort.  Returning None (falsy) still propagates any
@@ -5321,17 +5370,18 @@ static PyObject *trans_exit(TransObject *self, PyObject *args)
         Py_RETURN_NONE;
     }
     if(PyTuple_GET_ITEM(args, 0) == Py_None) {
-        return trans_commit(self, NULL);
+        return trans_commit(self_, NULL);
     } else {
-        return trans_abort(self, NULL);
+        return trans_abort(self_, NULL);
     }
 }
 
 /**
  * Transaction.id() -> int
  */
-static PyObject *trans_id(TransObject *self, PyObject *Py_UNUSED(ignored))
+static PyObject *trans_id(PyObject *self_, PyObject *Py_UNUSED(ignored))
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     size_t id;
 
@@ -5347,8 +5397,9 @@ static PyObject *trans_id(TransObject *self, PyObject *Py_UNUSED(ignored))
  * Transaction.stat() -> dict
  */
 static PyObject *
-trans_stat(TransObject *self, PyObject *args, PyObject *kwds)
+trans_stat(PyObject *self_, PyObject *args, PyObject *kwds)
 {
+    TransObject *self = (TransObject *)self_;
     const MdbApi *V = self->libv;
     struct trans_stat {
         DbObject *db;
@@ -5376,19 +5427,19 @@ trans_stat(TransObject *self, PyObject *args, PyObject *kwds)
 }
 
 static struct PyMethodDef trans_methods[] = {
-    {"__enter__", (PyCFunction)trans_enter, METH_NOARGS},
-    {"__exit__", (PyCFunction)trans_exit, METH_VARARGS},
-    {"abort", (PyCFunction)trans_abort, METH_NOARGS},
-    {"commit", (PyCFunction)trans_commit, METH_NOARGS},
-    {"cursor", (PyCFunction)trans_cursor, METH_VARARGS|METH_KEYWORDS},
-    {"delete", (PyCFunction)trans_delete, METH_VARARGS|METH_KEYWORDS},
-    {"drop", (PyCFunction)trans_drop, METH_VARARGS|METH_KEYWORDS},
-    {"get", (PyCFunction)trans_get, METH_VARARGS|METH_KEYWORDS},
-    {"put", (PyCFunction)trans_put, METH_VARARGS|METH_KEYWORDS},
-    {"replace", (PyCFunction)trans_replace, METH_VARARGS|METH_KEYWORDS},
-    {"pop", (PyCFunction)trans_pop, METH_VARARGS|METH_KEYWORDS},
-    {"id", (PyCFunction)trans_id, METH_NOARGS},
-    {"stat", (PyCFunction)trans_stat, METH_VARARGS|METH_KEYWORDS},
+    {"__enter__", trans_enter, METH_NOARGS},
+    {"__exit__", trans_exit, METH_VARARGS},
+    {"abort", trans_abort, METH_NOARGS},
+    {"commit", trans_commit, METH_NOARGS},
+    {"cursor", (PyCFunction)(void (*)(void))trans_cursor, METH_VARARGS|METH_KEYWORDS},
+    {"delete", (PyCFunction)(void (*)(void))trans_delete, METH_VARARGS|METH_KEYWORDS},
+    {"drop", (PyCFunction)(void (*)(void))trans_drop, METH_VARARGS|METH_KEYWORDS},
+    {"get", (PyCFunction)(void (*)(void))trans_get, METH_VARARGS|METH_KEYWORDS},
+    {"put", (PyCFunction)(void (*)(void))trans_put, METH_VARARGS|METH_KEYWORDS},
+    {"replace", (PyCFunction)(void (*)(void))trans_replace, METH_VARARGS|METH_KEYWORDS},
+    {"pop", (PyCFunction)(void (*)(void))trans_pop, METH_VARARGS|METH_KEYWORDS},
+    {"id", trans_id, METH_NOARGS},
+    {"stat", (PyCFunction)(void (*)(void))trans_stat, METH_VARARGS|METH_KEYWORDS},
     {NULL, NULL}
 };
 
@@ -5397,7 +5448,7 @@ static PyTypeObject PyTransaction_Type = {
     "Transaction",              /*tp_name*/
     sizeof(TransObject),        /*tp_basicsize*/
     0,                          /*tp_itemsize*/
-    (destructor) trans_dealloc, /*tp_dealloc*/
+    trans_dealloc,              /*tp_dealloc*/
     0,                          /*tp_print*/
     0,                          /*tp_getattr*/
     0,                          /*tp_setattr*/
@@ -5415,7 +5466,7 @@ static PyTypeObject PyTransaction_Type = {
     Py_TPFLAGS_DEFAULT,         /*tp_flags*/
     0,                          /*tp_doc*/
     0,                          /*tp_traverse*/
-    (inquiry) trans_clear,      /*tp_clear*/
+    trans_clear,                /*tp_clear*/
     0,                          /*tp_richcompare*/
     offsetof(TransObject, weaklist), /*tp_weaklistoffset*/
     0,                          /*tp_iter*/
@@ -5516,8 +5567,8 @@ get_version(PyObject *mod, PyObject *args, PyObject *kwds)
 }
 
 static struct PyMethodDef module_methods[] = {
-    {"enable_drop_gil", (PyCFunction) enable_drop_gil, METH_NOARGS, ""},
-    {"version", (PyCFunction) get_version, METH_VARARGS|METH_KEYWORDS, ""},
+    {"enable_drop_gil", enable_drop_gil, METH_NOARGS, ""},
+    {"version", (PyCFunction)(void (*)(void))get_version, METH_VARARGS|METH_KEYWORDS, ""},
     {0, 0, 0, 0}
 };
 
