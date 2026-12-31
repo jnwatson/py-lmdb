@@ -149,6 +149,8 @@ class GetMultiKeyfixedMixedKeySizes(unittest.TestCase):
                 ValueError, c.getmulti, [b'a', b'bb'],
                 dupdata=True, dupfixed_bytes=1, keyfixed=True)
 
+    @unittest.skipUnless(hasattr(sys, 'getallocatedblocks'),
+                         'needs sys.getallocatedblocks (CPython)')
     def test_mixed_key_sizes_no_leak(self):
         # The error exit leaked the key object (#520).
         _, env = testlib.temp_env(max_dbs=1)
