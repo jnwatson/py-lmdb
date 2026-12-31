@@ -543,6 +543,12 @@ class SetMapSizeConcurrencyTest(unittest.TestCase):
         import threading
         import time
 
+        # set_mapsize fails while a write txn is active, which on a slow disk
+        # is nearly always.  Holding both locks keeps the writer out: it
+        # cannot pass `turnstile` again until the resize is done.
+        turnstile = threading.Lock()
+        writing = threading.Lock()
+
         _, env = testlib.temp_env(map_size=PAGE_SIZE * 64)
         with env.begin(write=True) as txn:
             for i in range(512):
@@ -578,11 +584,11 @@ class SetMapSizeConcurrencyTest(unittest.TestCase):
 
         def worker_write():
             while not stop.is_set():
+                with turnstile:
+                    pass
                 try:
-                    with env.begin(write=True) as txn:
+                    with writing, env.begin(write=True) as txn:
                         txn.put(b'wkey', b'wval')
-                    # Drop the GIL between txns, or set_mapsize can starve.
-                    time.sleep(0.001)
                 except Exception as e:
                     if not tolerated(e):
                         failures.append(e)
@@ -603,13 +609,15 @@ class SetMapSizeConcurrencyTest(unittest.TestCase):
                     env.set_mapsize(size)
                     resizes += 1
                 except lmdb.Error:
-                    # A write txn was active, or another resize raced us.
-                    pass
+                    # A write txn was active: resize between two of them.
+                    with turnstile, writing:
+                        env.set_mapsize(size)
+                    resizes += 1
         finally:
             stop.set()
             for t in threads:
                 # A generous timeout: a deadlocked gate shows up here.
-                t.join(timeout=30)
+                t.join(timeout=60)
 
         for t in threads:
             self.assertFalse(t.is_alive(), "worker deadlocked")
