@@ -9,6 +9,7 @@ class GetMultiTestBase(unittest.TestCase):
 
     dupsort = None  # type: bool | None
     dupfixed = None  # type: bool | None
+    buffers = False
 
     def tearDown(self):
         testlib.cleanup()
@@ -16,7 +17,7 @@ class GetMultiTestBase(unittest.TestCase):
     def setUp(self):
         self.db_key = "testdb".encode('utf-8')
         self.path, self.env = testlib.temp_env(max_dbs=1)
-        self.txn = self.env.begin(write=True)
+        self.txn = self.env.begin(write=True, buffers=self.buffers)
         self.db = self.env.open_db(
             key=self.db_key, txn=self.txn,
             dupsort=self.dupsort,  # type: ignore[arg-type]
@@ -52,8 +53,9 @@ class GetMultiTestValuesOff(GetMultiTestBase):
         self.assertIsInstance(test_list, list)
         self.assertEqual(len(test_list), len(KEYSFIXED))
         for k in test_list:
-            self.assertIsInstance(k, bytes)
-            self.assertIn(k, KEYSFIXED)
+            if not self.buffers:
+                self.assertIsInstance(k, bytes)
+            self.assertIn(bytes(k), KEYSFIXED)
 
     def testValuesOffMissing(self):
         """Missing keys are skipped."""
@@ -193,6 +195,29 @@ class GetMultiKeyfixedMixedKeySizes(unittest.TestCase):
             for _ in range(1000):
                 call()
             self.assertLess(sys.getallocatedblocks() - before, 100)
+
+
+
+# The same tests in a buffers=True transaction.
+class GetMultiTestNoDupsortNoDupfixedBuffers(GetMultiTestNoDupsortNoDupfixed):
+    buffers = True
+
+
+class GetMultiTestValuesOffBuffers(GetMultiTestValuesOff):
+    buffers = True
+
+
+class GetMultiTestDupsortNoDupfixedBuffers(GetMultiTestDupsortNoDupfixed):
+    buffers = True
+
+
+class GetMultiTestDupsortDupfixedBuffers(GetMultiTestDupsortDupfixed):
+    buffers = True
+
+
+class GetMultiTestDupsortDupfixedKeyfixedBuffers(
+        GetMultiTestDupsortDupfixedKeyfixed):
+    buffers = True
 
 
 if __name__ == '__main__':

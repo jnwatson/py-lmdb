@@ -57,12 +57,14 @@ class ContextManagerTest(unittest.TestCase):
 
 
 class CursorTestBase(unittest.TestCase):
+    buffers = False
+
     def tearDown(self):
         testlib.cleanup()
 
     def setUp(self):
         self.path, self.env = testlib.temp_env()
-        self.txn = self.env.begin(write=True)
+        self.txn = self.env.begin(write=True, buffers=self.buffers)
         self.c = self.txn.cursor()
 
 
@@ -407,6 +409,21 @@ class CursorReadOnlyTest(unittest.TestCase):
             with env.begin(db=db2) as txn:
                 with txn.cursor(db=db2):
                     pass
+
+
+# The same tests in a buffers=True transaction, where results are buffers
+# rather than bytes.
+class CursorBuffersTest(CursorTest):
+    buffers = True
+
+
+class PutmultiBuffersTest(PutmultiTest):
+    buffers = True
+
+
+class ReplaceBuffersTest(ReplaceTest):
+    buffers = True
+
 
 if __name__ == '__main__':
     unittest.main()

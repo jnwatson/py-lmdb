@@ -581,6 +581,8 @@ class SetMapSizeConcurrencyTest(unittest.TestCase):
                 try:
                     with env.begin(write=True) as txn:
                         txn.put(b'wkey', b'wval')
+                    # Drop the GIL between txns, or set_mapsize can starve.
+                    time.sleep(0.001)
                 except Exception as e:
                     if not tolerated(e):
                         failures.append(e)
