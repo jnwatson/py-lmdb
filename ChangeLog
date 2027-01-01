@@ -1,3 +1,16 @@
+Unreleased
+##########
+
+Bug fixes
+---------
+
+- With ``buffers=True``, reading ``key()``, ``value()`` or ``item()`` from
+  an unpositioned cursor passed a NULL pointer to
+  ``PyMemoryView_FromMemory``, which aborts on a CPython built with
+  assertions.  Release builds returned the correct empty memoryview.
+  (#531, reported by mgorny)
+
+
 2026-12-31 3.1.0
 ################
 

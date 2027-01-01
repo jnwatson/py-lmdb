@@ -171,6 +171,43 @@ jobs:
       env:
         LMDB_DEFAULT_LIB_VERSION: 1
 
+  # The C extension on uv's prebuilt debug CPython (assertions on), which
+  # catches C-API misuse that release builds accept silently (issue #531).
+  # One job, newest Python only.
+  cpython-assertions:
+    name: CPython debug build (ubuntu-24.04, py3.15, cpython)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v7
+    - uses: astral-sh/setup-uv@v7
+
+    # Old uv releases resolve 3.15+debug to a beta; fail rather than test one.
+    - name: Install debug CPython 3.15
+      run: |
+        uv python install 3.15+debug
+        py=$(uv python find 3.15+debug)
+        $py -c "import sys, sysconfig; print(sys.version); assert sysconfig.get_config_var('Py_DEBUG') and sys.version_info.releaselevel == 'final'"
+        $py -m venv ~/venv
+
+    - name: Install dependencies
+      run: |
+        echo "$HOME/venv/bin" >> $GITHUB_PATH
+        ~/venv/bin/python -m pip install --upgrade pip
+        ~/venv/bin/pip install pytest cffi patch-ng setuptools
+        ~/venv/bin/python setup.py develop
+      env:
+        LMDB_FORCE_CPYTHON: 1
+
+    - name: Test with pytest (LMDB 0.9 engine)
+      run: pytest
+
+    - name: Test with pytest (LMDB 1.0 engine)
+      run: pytest
+      env:
+        LMDB_DEFAULT_LIB_VERSION: 1
+
   # The publish job builds an sdist but never installs it, so a sdist missing
   # a file setup.py needs would be published green.  Build one here and
   # install it from the unpacked tarball, outside the source tree, so
