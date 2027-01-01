@@ -171,45 +171,28 @@ jobs:
       env:
         LMDB_DEFAULT_LIB_VERSION: 1
 
-  # The C extension on a CPython built with --with-assertions, which catches
-  # C-API misuse that release builds accept silently (issue #531).  One job,
-  # newest Python only; the interpreter build is cached per patch release.
+  # The C extension on uv's prebuilt debug CPython (assertions on), which
+  # catches C-API misuse that release builds accept silently (issue #531).
+  # One job, newest Python only.
   cpython-assertions:
-    name: CPython assertions (ubuntu-24.04, py3.15, cpython)
+    name: CPython debug build (ubuntu-24.04, py3.15, cpython)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     steps:
     - uses: actions/checkout@v7
-    - name: Find latest Python 3.15 release
-      uses: actions/setup-python@v6
-      id: setup
-      with:
-        python-version: '3.15'
+    - uses: astral-sh/setup-uv@v7
 
-    - name: Cache assertion-enabled CPython
-      id: cache
-      uses: actions/cache@v6
-      with:
-        path: ~/pyassert
-        key: cpython-assert-${{ runner.os }}-${{ steps.setup.outputs.python-version }}
-
-    - name: Build CPython with assertions
-      if: steps.cache.outputs.cache-hit != 'true'
+    # Old uv releases resolve 3.15+debug to a beta; fail rather than test one.
+    - name: Install debug CPython 3.15
       run: |
-        sudo apt-get update
-        sudo apt-get install -y libssl-dev zlib1g-dev libffi-dev
-        v=${{ steps.setup.outputs.python-version }}
-        cd "$RUNNER_TEMP"
-        curl -sSfL https://www.python.org/ftp/python/$v/Python-$v.tgz | tar xz
-        cd Python-$v
-        ./configure --with-assertions --prefix=$HOME/pyassert
-        make -j$(nproc)
-        make install
+        uv python install 3.15+debug
+        py=$(uv python find 3.15+debug)
+        $py -c "import sys, sysconfig; print(sys.version); assert sysconfig.get_config_var('Py_DEBUG') and sys.version_info.releaselevel == 'final'"
+        $py -m venv ~/venv
 
     - name: Install dependencies
       run: |
-        ~/pyassert/bin/python3 -m venv ~/venv
         echo "$HOME/venv/bin" >> $GITHUB_PATH
         ~/venv/bin/python -m pip install --upgrade pip
         ~/venv/bin/pip install pytest cffi patch-ng setuptools
