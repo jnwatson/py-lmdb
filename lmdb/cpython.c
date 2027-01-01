@@ -923,7 +923,9 @@ obj_from_val(MDB_val *val, int as_buffer)
         return NULL;
     }
     if(as_buffer) {
-        return PyMemoryView_FromMemory(val->mv_data,
+        static char empty;
+        /* Unpositioned cursors hold a NULL mv_data. */
+        return PyMemoryView_FromMemory(val->mv_data ? val->mv_data : &empty,
                                        (Py_ssize_t) val->mv_size, PyBUF_READ);
     }
     return PyBytes_FromStringAndSize(val->mv_data,
