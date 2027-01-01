@@ -322,8 +322,9 @@ if sys.platform.startswith('win'):
     # versions provide it out of the box.
     if msvc_ver and not msvc_ver >= 1600:
         extra_include_dirs += [os.path.join('lib', 'win32-stdint')]
-    extra_include_dirs += [os.path.join('lib', 'win32')]
-    extra_compile_args += [r'/FIPython.h']
+    if msvc_ver:
+        extra_include_dirs += [os.path.join('lib', 'win32')]
+        extra_compile_args += [r'/FIPython.h']
     libraries += ['Advapi32']
 
 
